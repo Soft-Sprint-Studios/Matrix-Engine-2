@@ -130,6 +130,9 @@ Uint32 CTriangleMeshBuilder::GetStripLength( Int32 startTriangle, Int32 startVer
 
 	while(true)
 	{
+		if(m_numStrips >= 127)
+			break;
+
 		Int32 index;
 		if(m_numStrips % 2 != 0)
 			index = (currentVertexIndex + 1) % 3;
@@ -202,6 +205,9 @@ Uint32 CTriangleMeshBuilder::GetFanLength( Int32 startTriangle, Int32 startVerte
 
 	while(true)
 	{
+		if(m_numStrips >= 127)
+			break;
+
 		Int32 index = (currentVertexIndex + 2) % 3;
 		triangleinfo_t& currentTriangle = m_triangleInfosArray[currentTriangleIndex];
 
@@ -337,7 +343,7 @@ Uint32 CTriangleMeshBuilder::BuildTriangleMesh( byte*& poutdata )
 
 		// Ensure we have enough space in the array
 		Uint32 addCount = (1 + bestlength * 4);
-		if((m_numCommands + addCount) >= m_commandsArray.size())
+		while((m_numCommands + addCount) >= m_commandsArray.size())
 			m_commandsArray.resize(m_commandsArray.size() + TRICMD_ALLOC_SIZE);
 
 		// Strip is marked by a negative value, fan is positive
