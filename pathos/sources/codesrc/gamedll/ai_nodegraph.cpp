@@ -3183,43 +3183,46 @@ void CAINodeGraph::CheckNode( const Vector& destination, Int32 nodeIndex, Uint64
 	// Factor in NPCs for path testing
 	if(pEntity && pEntity->IsNPC())
 	{
-		if(!(nodeTypes & AI_NODE_PRECISE_CHECK) && SDL_fabs(startPosition.z - endPosition.z) < 1.0f)
+		node_hull_types_t nodeHullType = Util::GetNodeHullForNPC(pEntity);
+
+		Vector offset;
+		hull_types_t hulltype;
+		switch(nodeHullType)
 		{
-			node_hull_types_t nodeHullType = Util::GetNodeHullForNPC(pEntity);
-
-			Vector offset;
-			hull_types_t hulltype;
-			switch(nodeHullType)
-			{
-			default:
-			case NODE_SMALL_HULL:
-				offset = Vector(0, 0, SDL_fabs(VEC_DUCK_HULL_MIN[2]));
-				hulltype = HULL_SMALL;
-				break;
-			case NODE_HUMAN_HULL:
-				offset = Vector(0, 0, SDL_fabs(VEC_HULL_MIN[2]));
-				hulltype = HULL_HUMAN;
-				break;
-			case NODE_LARGE_HULL:
-			case NODE_FLY_HULL:
-				offset = Vector(0, 0, 32.0f);
-				hulltype = HULL_LARGE;
-				break;
-			}
-
-			Vector startOrigin = startPosition + offset;
-			Vector endOrigin = endPosition + offset;
-
-			trace_t tr;
-			Util::TraceHull(startOrigin, endOrigin, false, false, hulltype, pEntity->GetEdict(), tr);
-			if(tr.noHit() || tr.hitentity != NO_ENTITY_INDEX && pTargetEntity && tr.hitentity == pTargetEntity->GetEntityIndex())
-				result = true;
+		default:
+		case NODE_SMALL_HULL:
+			offset = Vector(0, 0, SDL_fabs(VEC_DUCK_HULL_MIN[2]));
+			hulltype = HULL_SMALL;
+			break;
+		case NODE_HUMAN_HULL:
+			offset = Vector(0, 0, SDL_fabs(VEC_HULL_MIN[2]));
+			hulltype = HULL_HUMAN;
+			break;
+		case NODE_LARGE_HULL:
+		case NODE_FLY_HULL:
+			offset = Vector(0, 0, 32.0f);
+			hulltype = HULL_LARGE;
+			break;
 		}
-		else
+
+		Vector startOrigin = startPosition + offset;
+		if(startOrigin.z >= pnode->mins[nodeHullType].z && startOrigin.z <= pnode->maxs[nodeHullType].z)
 		{
-			localmove_t moveResult = pEntity->CheckLocalMove(startPosition, endPosition, pTargetEntity, nullptr, true, true);
-			if(moveResult > LOCAL_MOVE_RESULT_FAILURE)
-				result = true;
+			if(!(nodeTypes & AI_NODE_PRECISE_CHECK) && SDL_fabs(startPosition.z - endPosition.z) < 1.0f)
+			{
+				Vector endOrigin = endPosition + offset;
+
+				trace_t tr;
+				Util::TraceHull(startOrigin, endOrigin, false, false, hulltype, pEntity->GetEdict(), tr);
+				if(tr.noHit() || tr.hitentity != NO_ENTITY_INDEX && pTargetEntity && tr.hitentity == pTargetEntity->GetEntityIndex())
+					result = true;
+			}
+			else
+			{
+				localmove_t moveResult = pEntity->CheckLocalMove(startPosition, endPosition, pTargetEntity, nullptr, true, true);
+				if(moveResult > LOCAL_MOVE_RESULT_FAILURE)
+					result = true;
+			}
 		}
 	}
 	else

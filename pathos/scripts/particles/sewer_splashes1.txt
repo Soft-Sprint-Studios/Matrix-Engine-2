@@ -10,7 +10,7 @@ $particlescript
 	$rendermode additive
 	$alpha 1.000000
 	$alignment parallel
-	$texture rainsplash
+	$texture rainsplash2
 	$frame_width 64
 	$frame_height 64
 	$num_frames 14

@@ -147,7 +147,7 @@ public:
 	// Sets the drawing rectangle bounds
 	void SetRectangle( Int16 minx, Int16 miny, Int16 maxx, Int16 maxy, Int32 insetx, Int32 insety );
 	// Returns the size of a string in pixels
-	static void GetStringSize( const font_set_t *pset, const Char *pstring, Uint32 *width, Uint32 *height = nullptr, Int32 *ymin = nullptr );
+	static void GetStringSize( const font_set_t *pset, const Char *pstring, Uint32 *pwidth, Uint32 *pheight = nullptr, Int32 *pymin = nullptr );
 
 	// Binds a specific font set
 	bool BindSet( const font_set_t *pset );

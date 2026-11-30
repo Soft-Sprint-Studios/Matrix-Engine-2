@@ -1,5 +1,6 @@
 $particlescript
 {
+	$flags weather_effect
 	$shape box
 	$system_size 1000.000000
 	$fade_in_time 1.000000

@@ -70,6 +70,8 @@ public:
 	operator Float*( void );
 	// Operator to convert to const float pointer
 	operator const Float*( void ) const;
+	// Return base of vertex
+	inline const void* Base( void ) const; 
 
 	// Tells the length of the vector
 	inline Float Length( void ) const;
@@ -92,8 +94,20 @@ public:
 	Float y;
 	Float z;
 };
+
 // For multiplying Vector with float array
 inline Vector operator*( Float lhv, const Vector& rhv );
+
+// Hash structure for CString
+template <>
+struct std::hash<Vector>
+{
+	std::size_t operator()( const Vector& k ) const
+	{
+		const byte* pdata = reinterpret_cast<const byte*>(k.Base());
+		return std::hash<const byte*>()(pdata);
+	}
+};
 
 #include "vector_inline.hpp"
 #endif // VECTOR_H

@@ -40,11 +40,18 @@ public:
 	// Disables the extra cull box
 	void DisableExtraCullBox( void ) { m_useExtraCullBox = false; }
 
+	// Sets the cull plane
+	void SetCullPlane( const Vector& planenormal, Float planedist, Int32 signbits, Int32 type );
+	// Disables the cull plane
+	void DisableCullPlane( void ) { m_useCullPlane = false; }
+
 private:
 	// Checks the farplane cull box
 	bool CheckCullBox( const Vector& mins, const Vector& maxs ) const;
 	// Checks the extra cull box
 	bool CheckExtraCullBox( const Vector& mins, const Vector& maxs ) const;
+	// Checks the cull plane
+	bool CheckCullPlane( const Vector& mins, const Vector& maxs ) const;
 
 private:
 	// Frustum planes
@@ -65,6 +72,11 @@ private:
 	Vector m_extraCullBoxMaxs;
 	// true if cullbox if used
 	bool m_useExtraCullBox;
+
+	// Plane used for culling
+	plane_t m_cullPlane;
+	// TRUE if we're culling with a plane
+	bool m_useCullPlane;
 };
 
 extern inline Float GetXFOVFromY( Float fovY, Float ratio );

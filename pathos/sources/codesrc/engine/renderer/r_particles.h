@@ -100,7 +100,8 @@ enum system_flags_t
 	SYSTEM_FL_RANDOM_DIR			= (1<<0),
 	SYSTEM_FL_GLOBS					= (1<<1),
 	SYSTEM_FL_SOFTOFF				= (1<<2),
-	SYSTEM_FL_FARNEAR_FADE_REVERSE	= (1<<3)
+	SYSTEM_FL_FARNEAR_FADE_REVERSE	= (1<<3),
+	SYSTEM_FL_WEATHER_EFFECT		= (1<<4)
 };
 
 enum collision_flags_t
@@ -352,6 +353,7 @@ struct particle_system_t
 		attachment(0),
 		skyheight(0),
 		spawntime(0),
+		lastspawntime(0),
 		softoffbegintime(0),
 		maxparticles(0),
 		particlefreq(0),
@@ -390,6 +392,7 @@ struct particle_system_t
 
 	Double spawntime;
 	Double softoffbegintime;
+	Double lastspawntime;
 
 	Int16 maxparticles;
 	Float particlefreq;
@@ -742,7 +745,7 @@ private:
 	// Pointer to gravity cvar
 	CCVar *m_pCvarGravity;
 	// Controls weather intensity
-	CCVar *m_pWeatherDensity;
+	CCVar *m_pCvarWeatherDensity;
 
 	// Linked list of particle systems
 	CLinkedList<particle_system_t*> m_particleSystemsList;

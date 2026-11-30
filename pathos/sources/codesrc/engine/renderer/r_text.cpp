@@ -648,7 +648,7 @@ void CText::SetRectangle( Int16 minx, Int16 miny, Int16 maxx, Int16 maxy, Int32 
 // @brief Returns the size of a string in pixels
 //
 //=============================================
-void CText::GetStringSize( const font_set_t *pset, const Char *pstring, Uint32 *width, Uint32 *height, Int32 *ymin )
+void CText::GetStringSize( const font_set_t *pset, const Char *pstring, Uint32 *pwidth, Uint32 *pheight, Int32 *pymin )
 {
 	if(!pset)
 	{
@@ -656,14 +656,14 @@ void CText::GetStringSize( const font_set_t *pset, const Char *pstring, Uint32 *
 		return;
 	}
 
-	if(width)
-		*width = 0;
+	if(pwidth)
+		(*pwidth) = 0;
 
-	if(height)
-		*height = 0;
+	if(pheight)
+		(*pheight) = 0;
 
-	if(ymin)
-		*ymin = 0;
+	if(pymin)
+		(*pymin) = 0;
 
 	if(!pstring)
 		return;
@@ -675,20 +675,20 @@ void CText::GetStringSize( const font_set_t *pset, const Char *pstring, Uint32 *
 		if(glyphindex > 254)
 			glyphindex = 254;
 
-		if(height)
+		if(pheight)
 		{
-			if(*height < pset->glyphs[glyphindex].height)
-				*height = pset->glyphs[glyphindex].height;
+			if((*pheight) < pset->glyphs[glyphindex].height)
+				(*pheight) = pset->glyphs[glyphindex].height;
 		}
 
-		if(ymin)
+		if(pymin)
 		{
-			if(*ymin < pset->glyphs[glyphindex].ymin)
-				*ymin = pset->glyphs[glyphindex].ymin;
+			if((*pymin) < pset->glyphs[glyphindex].ymin)
+				(*pymin) = pset->glyphs[glyphindex].ymin;
 		}
 
-		if(width)
-			*width += pset->glyphs[glyphindex].advancex;
+		if(pwidth)
+			(*pwidth) += pset->glyphs[glyphindex].advancex;
 
 		pscan++;
 	}

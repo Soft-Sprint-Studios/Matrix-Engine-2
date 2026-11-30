@@ -1125,3 +1125,20 @@ Merge PR # 55:
  - Fix issue with reference_frame.smd parser crashing and not checking against the global bone table properly.
  - Add missing "flashlight_purewhite.tga" texture.
  - Modify env_credits to fade text in and out near the top/bottom borders during scrolling.
+
+2026 November 30th:
+ - Add GoldSrc "Glow Shell" effect recreation.
+ - Make Glow Aura be replaced with "Object Highlight", and move Glow Aura to it's separate slot.
+ - Add safeguard in CMatrix::PopMatrix to avoid null pointer access.
+ - Change cheats disabled prompt to more generic text.
+ - Add safeguard to cubemap generation code to not generate cubemaps if none are present.
+ - Add timer to cubemap generation code.
+ - Make drawing of view model shadows in shadow rendering code a separate cvar.
+ - Add object highlight type customization for aura, glow shell and combined.
+ - Add min, max fps counters to r_starts.
+ - Add optimization to mirror code to not draw objects completely behind mirror plane.
+ - Make weather density cvar be more specific to particle effects marked as weather phenomena.
+ - Fix paricle script precache code not precaching scripts properly for child effects.
+ - Various optimizations to brush based collision code.
+ - Various optimizations to AI pathing code.
+ - Optimize leaf brush BVHs to not build beyond 6 recursions.

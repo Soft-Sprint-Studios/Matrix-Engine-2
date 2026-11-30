@@ -280,7 +280,6 @@ bool CMirrorManager::AllocTextures( cl_mirror_t *pmirror )
 void CMirrorManager::AllocNewMirror( cl_entity_t* pentity )
 {
 	const brushmodel_t* pbrushmodel = pentity->pmodel->getBrushmodel();
-
 	if(pbrushmodel->nummodelsurfaces > 1)
 	{
 		Con_Printf("ERROR: Mirror bmodel has more than 1 polygon!\n");
@@ -513,19 +512,20 @@ void CMirrorManager::SetupMirrorPass( void )
 {
 	Vector forward;
 	Math::AngleVectors(rns.view.params.v_angles, &forward, nullptr, nullptr);
+	const plane_t* pmirrorplane = m_pCurrentMirror->psurface->pplane;
 
-	Float flDist = Math::DotProduct(rns.view.params.v_origin, m_pCurrentMirror->psurface->pplane->normal) -  m_pCurrentMirror->psurface->pplane->dist;
-	Math::VectorMA(rns.view.params.v_origin, -2*flDist, m_pCurrentMirror->psurface->pplane->normal, m_mirrorParams.v_origin);
+	Float flDist = Math::DotProduct(rns.view.params.v_origin, pmirrorplane->normal) -  pmirrorplane->dist;
+	Math::VectorMA(rns.view.params.v_origin, -2*flDist, pmirrorplane->normal, m_mirrorParams.v_origin);
 
 	if (m_pCurrentMirror->psurface->flags & SURF_PLANEBACK)
 	{
-		flDist = Math::DotProduct(forward, m_pCurrentMirror->psurface->pplane->normal);
-		Math::VectorMA(forward, -2*flDist, m_pCurrentMirror->psurface->pplane->normal, forward);
+		flDist = Math::DotProduct(forward, pmirrorplane->normal);
+		Math::VectorMA(forward, -2*flDist, pmirrorplane->normal, forward);
 	}
 	else
 	{
-		flDist = Math::DotProduct(forward, -m_pCurrentMirror->psurface->pplane->normal);
-		Math::VectorMA(forward, -2*flDist, -m_pCurrentMirror->psurface->pplane->normal, forward);
+		flDist = Math::DotProduct(forward, -pmirrorplane->normal);
+		Math::VectorMA(forward, -2*flDist, -pmirrorplane->normal, forward);
 	}
 
 	m_mirrorParams.v_angles[0] = -asin(forward[2])/M_PI*180;
@@ -541,6 +541,9 @@ void CMirrorManager::SetupMirrorPass( void )
 
 	// Set up clipping
 	SetupClipping();
+
+	// Set the cull plane
+	rns.view.frustum.SetCullPlane(pmirrorplane->normal, pmirrorplane->dist, pmirrorplane->signbits, pmirrorplane->type);
 
 	// Bind FBO
 	if(rns.fboused && m_pCurrentMirror->pfbo)
@@ -569,7 +572,8 @@ void CMirrorManager::FinishMirrorPass( void )
 		R_Bind2DTexture(GL_TEXTURE0_ARB, m_pCurrentMirror->ptexture->gl_index);
 		glCopyTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 0, 0, MIRROR_RTT_SIZE, MIRROR_RTT_SIZE, 0);
 	}
-
+	
+	rns.view.frustum.DisableCullPlane();
 	rns.usevisorigin = false;
 }
 

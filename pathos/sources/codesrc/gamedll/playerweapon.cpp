@@ -803,7 +803,7 @@ void CPlayerWeapon::AttachToPlayer( CBaseEntity* pPlayer )
 //=============================================
 void CPlayerWeapon::Glow( void )
 {
-	m_pState->renderfx = RenderFx_GlowAura;
+	m_pState->renderfx = RenderFx_ObjectHighlight;
 	m_pState->rendercolor = WEAPON_GLOW_COLOR;
 }
 

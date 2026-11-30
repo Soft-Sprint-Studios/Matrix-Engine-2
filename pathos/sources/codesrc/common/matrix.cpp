@@ -152,6 +152,9 @@ void CMatrix::PushMatrix( void )
 void CMatrix::PopMatrix( void )
 {
 	assert(m_pMatrixHeader != nullptr);
+	if(!m_pMatrixHeader)
+		return;
+
 	matrix_t *pfree = m_pMatrixHeader;
 	m_pMatrixHeader = pfree->next;
 	m_pCurrentMatrix = m_pMatrixHeader->matrix;

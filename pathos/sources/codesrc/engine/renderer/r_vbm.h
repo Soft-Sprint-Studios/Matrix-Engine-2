@@ -10,6 +10,9 @@ All Rights Reserved.
 #ifndef R_VBM_H
 #define R_VBM_H
 
+#include <unordered_map>
+#include <set>
+
 #include "entity_extrainfo.h"
 #include "mlight.h"
 #include "vbm_shared.h"
@@ -27,8 +30,11 @@ struct decalgroupentry_t;
 struct cache_model_t;
 struct entity_extrainfo_t;
 
-// Max dynamic lights affecting a model entity
-static constexpr Uint32 MAX_ENT_ACTIVE_DLIGHTS			= 4;
+typedef std::set<Int32> GatherNormalVertexes_t;
+typedef std::unordered_map<Vector, GatherNormalVertexes_t> ExpandNormalMap_t;
+
+// Max model-only lights affecting a model entity
+static constexpr Uint32 MAX_ENT_ACTIVE_MLIGHTS			= 4;
 // Max dynamic lights affecting a model entity
 static constexpr Uint32 MAX_ENT_DLIGHTS					= 12;
 // Max studio decals total
@@ -154,13 +160,14 @@ struct vbm_glvertex_t
 	Vector origin;
 	Vector tangent;
 	Vector normal;
+	Vector expandvector;
 	Float texcoord1[2];
 	Float texcoord2[2];
 	Float boneindexes[MAX_VBM_BONEWEIGHTS];
 	Float boneweights[MAX_VBM_BONEWEIGHTS];
 	Float flexcoord[2];
 
-	byte pad[4];
+	byte pad[24];
 };
 
 struct vbm_vlight_glvertex_t
@@ -348,6 +355,7 @@ struct vbm_attribs
 		u_scope_scrsize(CGLSLShader::PROPERTY_UNAVAILABLE),
 		u_phong_exponent(CGLSLShader::PROPERTY_UNAVAILABLE),
 		u_specularfactor(CGLSLShader::PROPERTY_UNAVAILABLE),
+		u_expanddistance(CGLSLShader::PROPERTY_UNAVAILABLE),
 		u_d_numlights(CGLSLShader::PROPERTY_UNAVAILABLE),
 		d_shadertype(CGLSLShader::PROPERTY_UNAVAILABLE),
 		d_use_ubo(CGLSLShader::PROPERTY_UNAVAILABLE),
@@ -359,7 +367,8 @@ struct vbm_attribs
 		u_d_luminance(CGLSLShader::PROPERTY_UNAVAILABLE),
 		u_d_bumpmapping(CGLSLShader::PROPERTY_UNAVAILABLE),
 		u_d_numdlights(CGLSLShader::PROPERTY_UNAVAILABLE),
-		u_d_blendmultipass(CGLSLShader::PROPERTY_UNAVAILABLE)
+		u_d_blendmultipass(CGLSLShader::PROPERTY_UNAVAILABLE),
+		u_d_glowshell(CGLSLShader::PROPERTY_UNAVAILABLE)
 		{
 			for(Uint32 i = 0; i < MAX_SHADER_BONES; i++)
 				boneindexes[i] = 0;
@@ -373,6 +382,7 @@ struct vbm_attribs
 	Int32 a_boneindexes;
 	Int32 a_boneweights;
 	Int32 a_flexcoord;
+	Int32 a_expandvector;
 
 	Int32 a_vertexlight_ambient;
 	Int32 a_vertexlight_diffuse;
@@ -429,6 +439,8 @@ struct vbm_attribs
 	Int32 u_phong_exponent;
 	Int32 u_specularfactor;
 
+	Int32 u_expanddistance;
+
 	attrib_light lights[MAX_ENT_MLIGHTS];
 
 	Int32 d_shadertype;
@@ -444,6 +456,7 @@ struct vbm_attribs
 	Int32 u_d_bumpmapping;
 	Int32 u_d_numdlights;
 	Int32 u_d_blendmultipass;
+	Int32 u_d_glowshell;
 
 	vbm_dlight_attribs_t dlights[MAX_BATCH_LIGHTS];
 };
@@ -471,6 +484,8 @@ public:
 
 	// Eyeglint texture path
 	static const Char EYEGLINT_TEXTURE_PATH[];
+	// Glow shell texture path
+	static const Char GLOWSHELL_TEXTURE_PATH[];
 
 	// Default lightmap sampling offset
 	static const Float DEFAULT_LIGHTMAP_SAMPLE_OFFSET;
@@ -562,6 +577,11 @@ public:
 	// Draws model for VSM rendering
 	bool DrawModelVSM( cl_entity_t *pEntity, cl_dlight_t *dl );
 
+	// Set up facial animation texture
+	bool SetupFacialFlexTexture( void );
+	// Resets facial animation texture
+	bool ResetFacialFlexTexture( void );
+
 public:
 	// Draws decals for an entity
 	bool DrawEntityDecals( cl_entity_t* pentity );
@@ -628,6 +648,8 @@ private:
 	bool SetupRenderer( void );
 	// Restores rendering states
 	bool RestoreRenderer( void );
+	// Draw glow shell effect
+	bool DrawGlowShell( Int32 highlightStyle );
 
 	// Retreives the model for rendering
 	bool SetModel( void );
@@ -734,6 +756,8 @@ private:
 	CCVar* m_pCvarLightRatio;
 	// Toggles rendering of local player model
 	CCVar* m_pCvarDrawPlayer;
+	// Glow shell frequency cvar
+	CCVar* m_pCvarGlowShellFrequency;
 
 private:
 	// GLSL shader object
@@ -794,6 +818,8 @@ private:
 
 	// Eye glint texture
 	struct en_texture_t *m_pGlintTexture;
+	// Glow shell texture
+	struct en_texture_t *m_pGlowShellTexture;
 
 private:
 	// Model cache pointer for entity

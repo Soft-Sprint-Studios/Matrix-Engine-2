@@ -465,6 +465,16 @@ struct lightbatch_t
 	CLinkedList<cl_dlight_t*> lightslist;
 };
 
+enum highlightstyle_t
+{
+	HIGHLIGHT_STYLE_NONE = 0,
+	HIGHLIGHT_STYLE_GLORAUWA,
+	HIGHLIGHT_STYLE_GLOWSHELL,
+	HIGHLIGHT_STYLE_COMBINED,
+
+	NB_HIGHLIGHT_STYLES
+};
+
 // For access across the engine
 extern renderer_state_t rns;
 
@@ -496,6 +506,9 @@ extern CCVar* g_pCvarOverdarkenTreshold;
 extern CCVar* g_pCvarDumpLightmaps;
 extern CCVar* g_pCvarLightmapPadding;
 extern CCVar* g_pCvarBicubicLightmaps;
+extern CCVar* g_pCvarHighlightStyle;
+extern CCVar* g_pCvarHighlightShellOffset;
+extern CCVar* g_pCvarViewmodelShadows;
 
 extern void R_InitRenderInterface( r_interface_t &renderFuncs );
 
@@ -562,10 +575,12 @@ extern Float R_GetRenderFOV( Float viewsize );
 extern void R_AnisotropyCvarCallBack( CCVar* pCVar );
 extern void R_ActiveLoadMaxShadersCvarCallBack( CCVar* pCVar );
 extern void R_LightmapPaddingCvarCallBack( CCVar* pCVar );
+extern void R_HighlightStyleCvarCallback( CCVar* pCVar );
 
 extern bool R_IsSpecialRenderEntity( const cl_entity_t& entity );
 extern void R_LoadSprite( cache_model_t* pmodel );
 
+extern Int32 R_GetRealRenderFx( cl_entity_t* pentity, Int32 highlightstyle, bool isvbmrenderer );
 extern Float R_RenderFxBlend( cl_entity_t* pentity );
 
 extern Int32 R_SortEntities( const void* p1, const void* p2 );

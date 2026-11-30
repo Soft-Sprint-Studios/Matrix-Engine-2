@@ -109,7 +109,7 @@ void main()
 	ps_vertexpos = position.xyz;
 	ps_normal = (normalmatrix*vec4(trans_normal, 0.0)).xyz;
 	
-	$branch shadertype == 0 || shadertype == 1 || shadertype == 4
+	$branch shadertype == 0 || shadertype == 1 || shadertype == 3 || shadertype == 4
 	$begin
 		ps_texcoord = in_texcoord + scroll;
 	$end
@@ -332,7 +332,7 @@ void main()
 	$branch shadertype == 1
 	$begin
 		finalColor += specularColor;
-		finalColor.w = texture(texture0, ps_texcoord).w;
+		finalColor.w = texture(texture0, ps_texcoord).w * color.w;
 	$end
 	// Solid color
 	$branch shadertype == 2

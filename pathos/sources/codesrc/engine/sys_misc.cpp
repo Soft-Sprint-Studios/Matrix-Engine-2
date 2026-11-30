@@ -129,13 +129,13 @@ bool Sys_LoadGameInfo( CArray<CString>* argsArray )
 			{
 				if(!Common::IsNumber(value))
 				{
-					Con_Printf("%s - %s value '%s' is not a valid number", __FUNCTION__, token.c_str(), value.c_str());
+					Con_Printf("%s - %s value '%s' is not a valid number\n", __FUNCTION__, token.c_str(), value.c_str());
 					continue;
 				}
 
-				if(qstrcmp(value, "0") && qstrcmp(value, "1"))
+				if(qstrcmp(value, "0") && qstrcmp(value, "8"))
 				{
-					Con_Printf("%s - %s value is not valid, only 0 or 1 allowed.", __FUNCTION__, token.c_str(), value.c_str());
+					Con_Printf("%s - %s value is not valid, only 0 or 8 allowed.\n", __FUNCTION__, token.c_str(), value.c_str());
 					continue;
 				}
 
@@ -145,7 +145,7 @@ bool Sys_LoadGameInfo( CArray<CString>* argsArray )
 			{
 				if(!Common::IsNumber(value))
 				{
-					Con_Printf("%s - %s value '%s' is not a valid number", __FUNCTION__, token.c_str(), value.c_str());
+					Con_Printf("%s - %s value '%s' is not a valid number\n", __FUNCTION__, token.c_str(), value.c_str());
 					continue;
 				}
 

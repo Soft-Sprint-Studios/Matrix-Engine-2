@@ -22,6 +22,7 @@ uniform mat4 dlight_0_matrix;
 uniform mat4 dlight_1_matrix;
 uniform mat4 dlight_2_matrix;
 uniform mat4 dlight_3_matrix;
+
 $branch use_ubo == 1
 $begin
 layout (std140) uniform bonematrices
@@ -43,6 +44,8 @@ uniform vec4 causticsm2;
 
 uniform vec2 scroll;
 
+uniform float expanddistance;
+
 $branch flex == 1
 $begin
 uniform sampler2D flextexture;
@@ -58,6 +61,7 @@ uniform highp int d_dlight3_shadow;
 uniform highp int d_blendmultipass;
 
 uniform int d_chrome;
+uniform int d_glowshell;
 
 in vec3 in_position;
 in vec3 in_tangent;
@@ -67,6 +71,7 @@ in vec2 in_texcoord2;
 in vec4 in_boneindexes;
 in vec4 in_boneweights;
 in vec2 in_flexcoord;
+in vec3 in_expandvector;
 
 $branch vertexlight == 1
 $begin
@@ -120,8 +125,19 @@ void main()
 	int boneindex3 = int(in_boneindexes.z);
 	int boneindex4 = int(in_boneindexes.w);
 	
-	vec3 vert_origin = in_position;
-	vec3 vert_normal = in_normal;
+	vec3 vert_origin;
+	vec3 vert_normal;
+	
+	if(d_glowshell == 1)
+	{
+		vert_origin = in_position + in_expandvector * expanddistance;
+		vert_normal = in_expandvector;
+	}
+	else
+	{
+		vert_origin = in_position;
+		vert_normal = in_normal;
+	}
 	
 	$branch flex == 1
 	$begin
@@ -1177,7 +1193,7 @@ void main()
 	// Texture with no lighting
 	$branch shadertype == 12
 	$begin
-		finalColor = texture(texture0, ps_texcoord1);	
+		finalColor = texture(texture0, ps_texcoord1) * color;	
 	$end
 	// Scope
 	$branch shadertype == 13

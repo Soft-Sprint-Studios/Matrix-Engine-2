@@ -58,7 +58,7 @@ CParticleEngine::CParticleEngine( void ):
 	m_pCvarDrawParticles(nullptr),
 	m_pCvarParticleDebug(nullptr),
 	m_pCvarGravity(nullptr),
-	m_pWeatherDensity(nullptr),
+	m_pCvarWeatherDensity(nullptr),
 	m_pFreeParticles(nullptr),
 	m_particleAllocCount(0),
 	m_iNumFreedParticles(0),
@@ -90,7 +90,7 @@ bool CParticleEngine::Init( void )
 {
 	m_pCvarDrawParticles = gConsole.CreateCVar( CVAR_FLOAT, FL_CV_CLIENT, "r_particles", "1", "Toggles particle rendering." );
 	m_pCvarParticleDebug = gConsole.CreateCVar( CVAR_FLOAT, FL_CV_CLIENT, "r_particles_debug", "0", "Toggle particle debug info printing." );
-	m_pWeatherDensity = gConsole.CreateCVar( CVAR_FLOAT, (FL_CV_CLIENT|FL_CV_SAVE), "r_weather_density", "1", "Controls weather particle density." );
+	m_pCvarWeatherDensity = gConsole.CreateCVar( CVAR_FLOAT, (FL_CV_CLIENT|FL_CV_SAVE), "r_weather_density", "1", "Controls weather particle density." );
 
 	m_pCvarGravity = gConsole.GetCVar("sv_gravity");
 
@@ -414,6 +414,7 @@ particle_system_t *CParticleEngine::CreateSystem( const Char *szPath, const Vect
 	psystem->entindex = entindex;
 	psystem->id = iId;
 	psystem->spawntime = rns.time;
+	psystem->lastspawntime = rns.time;
 	psystem->pdefinition = pdefinition;
 
 	psystem->attachflags |= (attachflags | pdefinition->attachflags);
@@ -575,7 +576,9 @@ bool CParticleEngine::ReadField( script_definition_t* pdefinition, const Char* p
 			else if(!qstrcmp(token, "softoff"))
 				pdefinition->flags |= SYSTEM_FL_SOFTOFF;
 			else if(!qstrcmp(token, "reverse_farnear_fade"))
-				pdefinition->flags |= SYSTEM_FL_FARNEAR_FADE_REVERSE;			
+				pdefinition->flags |= SYSTEM_FL_FARNEAR_FADE_REVERSE;
+			else if(!qstrcmp(token, "weather_effect"))
+				pdefinition->flags |= SYSTEM_FL_WEATHER_EFFECT;
 			else
 				Con_Printf("%s - Unrecognized flag '%s' for field '%s'.\n", __FUNCTION__, token, pstrField);
 		}
@@ -1358,7 +1361,7 @@ const script_cache_t *CParticleEngine::PrecacheScript( Int32 type, const Char *n
 			{
 				for(Uint32 i = 0; i < pcache->pdefinition->watercreatearray.size(); i++)
 				{
-					const CString& scriptname = pcache->pdefinition->createarray[i];
+					const CString& scriptname = pcache->pdefinition->watercreatearray[i];
 					result = (PrecacheScript(PART_SCRIPT_SYSTEM, scriptname.c_str(), &loadList) != nullptr) ? true : false;
 					if(!result)
 						Con_Printf("%s - Failed to load water collision create script '%s'.\n", __FUNCTION__, scriptname.c_str());
@@ -1369,7 +1372,7 @@ const script_cache_t *CParticleEngine::PrecacheScript( Int32 type, const Char *n
 			{
 				for(Uint32 i = 0; i < pcache->pdefinition->deathcreatearray.size(); i++)
 				{
-					const CString& scriptname = pcache->pdefinition->createarray[i];
+					const CString& scriptname = pcache->pdefinition->deathcreatearray[i];
 					result = (PrecacheScript(PART_SCRIPT_SYSTEM, scriptname.c_str(), &loadList) != nullptr) ? true : false;
 					if(!result)
 						Con_Printf("%s - Failed to load death create script '%s'.\n", __FUNCTION__, scriptname.c_str());
@@ -2049,66 +2052,64 @@ void CParticleEngine::UpdateSystems( void )
 
 			Float fraction = 1.0 - ((rns.time - psystem->softoffbegintime) / pdefinition->softofftime);
 			fraction = clamp(fraction, 0.0, 1.0);
-
 			particlefreq *= fraction;
 		}
 
 		// Determine how many we've spawned
-		Float life = rns.time - psystem->spawntime;
-		Float freq = 1/ static_cast<Float>(particlefreq);
-		Uint64 itimesspawn = life/freq;
-
-		if(itimesspawn <= psystem->numspawns)
+		Double timedelta = rns.time - psystem->lastspawntime;
+		Double freq = 1.0f/particlefreq;
+		Uint64 numspawn = timedelta/freq;
+		if(!numspawn)
 		{
 			m_particleSystemsList.next();
 			continue;
 		}
 
-		Int32 inumspawn = itimesspawn - psystem->numspawns;
-
 		// cap if finite
 		if(psystem->maxparticles != -1)
 		{
-			if(psystem->maxparticles < inumspawn)
-				inumspawn = psystem->maxparticles;
+			Uint64 numspawned = psystem->numspawns + numspawn;
+			if(numspawned > psystem->maxparticles)
+				numspawn = psystem->maxparticles - _max(psystem->maxparticles, numspawned);
 		}
 
 		if(pdefinition->maxparticlevar)
 		{
 			// Calculate variation
-			Uint32 variedamount = inumspawn+abs((sin(rns.time*0.1)/M_PI)*pdefinition->maxparticlevar);
-			if(pdefinition->shapetype == shape_playerplane)
-				variedamount *= m_pWeatherDensity->GetValue();
+			Uint32 variedamount = numspawn+abs((sin(rns.time*0.1)/M_PI)*pdefinition->maxparticlevar);
+			if(pdefinition->flags & SYSTEM_FL_WEATHER_EFFECT)
+				variedamount *= m_pCvarWeatherDensity->GetValue();
 
 			// Create new particles
 			for(Uint32 j = 0; j < variedamount; j++)
 				CreateParticle(psystem);
 
 			// Add to counter
-			psystem->numspawns += inumspawn;
+			psystem->numspawns += numspawn;
 
 			// don't take off for infinite systems
 			if(psystem->maxparticles != -1)
-				psystem->maxparticles -= inumspawn;
+				psystem->maxparticles -= numspawn;
 		}
 		else
 		{
-			Uint32 finalamount = inumspawn;
-			if(pdefinition->shapetype == shape_playerplane)
-				finalamount *= m_pWeatherDensity->GetValue();
+			Uint32 finalamount = numspawn;
+			if(pdefinition->flags & SYSTEM_FL_WEATHER_EFFECT)
+				finalamount *= m_pCvarWeatherDensity->GetValue();
 
 			// Create new particles
 			for(Uint32 j = 0; j < finalamount; j++)
 				CreateParticle(psystem);
 
 			// Add to counter
-			psystem->numspawns += inumspawn;
+			psystem->numspawns += numspawn;
 
 			// don't take off for infinite systems
 			if(psystem->maxparticles != -1)
-				psystem->maxparticles -= inumspawn;
+				psystem->maxparticles -= numspawn;
 		}
 
+		psystem->lastspawntime = rns.time;
 		m_particleSystemsList.next();
 	}
 

@@ -72,9 +72,9 @@ const Float CBaseNPC::NPC_DOOR_SEARCH_RADIUS = 256;
 // Minimum localmove check distance
 const Float CBaseNPC::MIN_LOCALMOVE_CHECK_DIST = 32;
 // Maximum distance the NPC can simplify paths in
-const Float CBaseNPC::NPC_MAX_SIMPLIFY_DISTANCE = 2048;
+const Float CBaseNPC::NPC_MAX_SIMPLIFY_DISTANCE = 512;
 // Maximum traces an NPC can do while simplifying routes
-const Uint32 CBaseNPC::NPC_MAX_SIMPLIFY_TRACES = 6;
+const Uint32 CBaseNPC::NPC_MAX_SIMPLIFY_TRACES = 4;
 // Distance between corner cut checks
 const Float CBaseNPC::NPC_SIMPLIFICATION_FIX_DISTANCE = 40;
 // NPC error glow aura color
@@ -86,7 +86,7 @@ const Float CBaseNPC::NPC_DANGEROUS_ENEMY_MIN_DISTANCE = 180;
 // Dangerous enemy minimum cover distance
 const Float CBaseNPC::NPC_DANGEROUS_ENEMY_MIN_COVER_DISTANCE = 512;
 // Enemy search distance
-const Float CBaseNPC::NPC_MAX_ENEMY_SEARCH_DISTANCE = 1024;
+const Float CBaseNPC::NPC_MAX_ENEMY_SEARCH_DISTANCE = 512;
 // Number of lateral cover checks
 const Float CBaseNPC::NPC_LATERAL_COVER_CHECK_NUM = 6;
 // Lateral cover check distance
@@ -894,8 +894,7 @@ void CBaseNPC::PerformMovement( Double animInterval )
 	localmove_t moveResult = CheckLocalMove(m_pState->origin, currentPoint.position, m_movementGoalEntity, &moveDistance, false, true);
 
 	// If we reached the target, then stop
-	if(moveResult == LOCAL_MOVE_REACHED_TARGET 
-		&& moveDistance < NPC_STEP_SIZE)
+	if(moveResult == LOCAL_MOVE_REACHED_TARGET && moveDistance < NPC_STEP_SIZE)
 	{
 		StopMovement();
 		ClearRoute();
@@ -4776,7 +4775,7 @@ bool CBaseNPC::FindCover( const Vector& threatPosition, const Vector& viewOffset
 				continue;
 
 			Float distance = (m_pState->origin - pNode->origin).Length();
-			if(distance < _minDistance)
+			if(distance < _minDistance || distance > _maxDistance)
 				continue;
 
 			Vector testPosition = pNode->origin + m_pState->view_offset;
@@ -5108,7 +5107,7 @@ bool CBaseNPC::GetClosestShootingPosition( const Vector& enemyPosition )
 	// Try going as far as you can
 	for(Int32 i = 0; i < 2; i++)
 	{
-		for(Float fl = 0; fl < 0.5; fl += 0.1)
+		for(Float fl = 0; fl <= 0.5; fl += 0.25)
 		{
 			// Try to find a position from forward to side from where we can shoot him
 			Vector vSide = (i == 0) ? right : -right;
@@ -5116,7 +5115,7 @@ bool CBaseNPC::GetClosestShootingPosition( const Vector& enemyPosition )
 
 			Float walkDistance = 0;
 			WalkMoveTrace(m_pState->origin, vecDir, walkPosition, distance, walkDistance);
-			if(walkDistance > 16)
+			if(walkDistance > 64)
 			{
 				// Test the new position
 				Vector testPosition = walkPosition + (GetGunPosition(STANCE_STANDING) - m_pState->origin);
@@ -6258,14 +6257,11 @@ Int32 CBaseNPC::GetIdealActivity( void )
 //=============================================
 void CBaseNPC::SetActivity( Int32 activity )
 {
-	if(!IsMoving())
+	// For specific animations, wait until blend time's done to change
+	if(!IsMoving() && (activity == ACT_IDLE || activity == ACT_IDLE_ANGRY || activity == ACT_FOCUS))
 	{
-		// For specific animations, wait until blend time's done to change
-		if(activity == ACT_IDLE || activity == ACT_IDLE_ANGRY || activity == ACT_FOCUS)
-		{
-			if((g_pGameVars->time - m_lastActivityTime) < VBM_SEQ_BLEND_TIME)
-				return;
-		}
+		if((g_pGameVars->time - m_lastActivityTime) < VBM_SEQ_BLEND_TIME)
+			return;
 	}
 
 	// Reset blending
@@ -7202,10 +7198,12 @@ bool CBaseNPC::BuildNodeRoute( const Vector& destination, CBaseEntity* pTargetEn
 
 	// Get start node
 	Uint64 nodeTypeBits = Util::GetNodeTypeForNPC(this);
+	CAINodeGraph::capability_indexes_t capIndex = gNodeGraph.GetCapabilityIndex(m_capabilityBits);
+
 	Int32 startNode = gNodeGraph.GetNearestNode(m_pState->origin, nodeTypeBits, this, pTargetEntity);
 	if(startNode == NO_POSITION)
 	{
-		startNode = gNodeGraph.GetNearestNode(m_pState->origin, (nodeTypeBits|CAINodeGraph::AI_NODE_PRECISE_CHECK), this, pTargetEntity);
+		startNode = gNodeGraph.GetNearestNode(m_pState->origin, nodeTypeBits, this, pTargetEntity);
 		return false;
 	}
 
@@ -7213,7 +7211,7 @@ bool CBaseNPC::BuildNodeRoute( const Vector& destination, CBaseEntity* pTargetEn
 	Int32 endNode = gNodeGraph.GetNearestNode(destination, nodeTypeBits, this, pTargetEntity, -1, nullptr, true);
 	if(endNode == NO_POSITION)
 	{
-		endNode = gNodeGraph.GetNearestNode(destination, (nodeTypeBits|CAINodeGraph::AI_NODE_PRECISE_CHECK), this, pTargetEntity, -1.0f, nullptr, true);
+		endNode = gNodeGraph.GetNearestNode(destination, nodeTypeBits, this, pTargetEntity, -1.0f, nullptr, true);
 		if(endNode == NO_POSITION)
 			return false;
 	}
@@ -7222,16 +7220,25 @@ bool CBaseNPC::BuildNodeRoute( const Vector& destination, CBaseEntity* pTargetEn
 
 	Int32 originalStartNode = startNode;
 	Int32 numNodes = 0;
+	Uint32 numTries = 0;
+
 	node_hull_types_t hullType = Util::GetNodeHullForNPC(this);
 	while(true)
 	{
-		numNodes = gNodeGraph.GetShortestPath(startNode, endNode, hullType, m_capabilityBits, routeNodes, this, nullptr);
-		if(numNodes)
-			break;
+		if(gNodeGraph.GetNextNodeInRoute(startNode, endNode, hullType, capIndex) != startNode)
+		{
+			numNodes = gNodeGraph.GetShortestPath(startNode, endNode, hullType, m_capabilityBits, routeNodes, this, nullptr);
+			if(numNodes)
+				break;
+		}
 
 		startIgnoreList.AddNode(startNode);
 		startNode = gNodeGraph.GetNearestNode(m_pState->origin, nodeTypeBits, this, pTargetEntity, -1, &startIgnoreList);
 		if(startNode == NO_POSITION)
+			break;
+
+		numTries++;
+		if(numTries >= 3)
 			break;
 	}
 
@@ -7297,7 +7304,7 @@ bool CBaseNPC::FindRandomSearchSpot( void )
 {
 	const Float maxCheckDistance = 256;
 	const Float maxChecksWithDistance = 4;
-	const Float maxTotalChecks = 16;
+	const Float maxTotalChecks = 6;
 
 	Float traveledDist = 0;
 	Float largestDistance = 0;
@@ -7329,12 +7336,15 @@ bool CBaseNPC::FindRandomSearchSpot( void )
 			largestDistance = traveledDist;
 		}
 
-		if(largestDistance > maxCheckDistance 
-			|| numChecks >= maxChecksWithDistance && largestDistance != 0 
-			|| numChecks >= maxTotalChecks)
+		if(largestDistance > maxCheckDistance )
 			break;
 
 		numChecks++;
+		if(numChecks >= maxChecksWithDistance && largestDistance != 0)
+			break;
+
+		if(numChecks >= maxTotalChecks)
+			break;
 	}
 
 	if(!largestDistance || !MoveToLocation(ACT_RUN, 0, bestSearchSpot))
@@ -7645,8 +7655,10 @@ bool CBaseNPC::CheckNodeRoute( const Vector& startPosition, const Vector& endPos
 		return false;
 
 	node_hull_types_t nodeHull = Util::GetNodeHullForNPC(this);
-
-	if(gNodeGraph.GetShortestPath(startNode, endNode, nodeHull, m_capabilityBits, nullptr, this, pTargetEntity) > 0)
+	CAINodeGraph::capability_indexes_t capIndex = gNodeGraph.GetCapabilityIndex(m_capabilityBits);
+	if(gNodeGraph.GetNextNodeInRoute(startNode, endNode, nodeHull, capIndex) == startNode)
+		return false;
+	else if(gNodeGraph.GetShortestPath(startNode, endNode, nodeHull, m_capabilityBits, nullptr, this, pTargetEntity) > 0)
 		return true;
 	else
 		return false;

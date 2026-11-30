@@ -1115,8 +1115,12 @@ bool CDynamicLightManager::DrawProjectivePass( cl_dlight_t *dl, cl_entity_t** pv
 	// Draw any view objects for shadows
 	if(!dl->isStatic() && !drawstatics)
 	{
-		if(!cls.dllfuncs.pfnDrawViewObjectsForVSM(dl))
-			return false;
+		cl_entity_t* pplayer = CL_GetLocalPlayer();
+		if(pplayer->entindex == dl->key && g_pCvarViewmodelShadows->GetValue() >= 1)
+		{
+			if(!cls.dllfuncs.pfnDrawViewObjectsForVSM(dl))
+				return false;
+		}
 	}
 
 	// blur the map now
@@ -1300,8 +1304,15 @@ bool CDynamicLightManager::DrawCubemapPass( cl_dlight_t *dl, Vector vangles, Int
 	}
 
 	// Draw any view objects for shadows
-	if(!cls.dllfuncs.pfnDrawViewObjectsForVSM(dl))
-		return false;
+	if(!dl->isStatic() && !drawstatics)
+	{
+		cl_entity_t* pplayer = CL_GetLocalPlayer();
+		if(pplayer->entindex == dl->key && g_pCvarViewmodelShadows->GetValue() >= 1)
+		{
+			if(!cls.dllfuncs.pfnDrawViewObjectsForVSM(dl))
+				return false;
+		}
+	}
 
 	// blur the map now
 	glDepthMask(GL_FALSE);

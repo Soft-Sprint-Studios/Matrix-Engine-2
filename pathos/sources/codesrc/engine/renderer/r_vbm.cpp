@@ -60,6 +60,8 @@ const Uint32 CVBMRenderer::MAX_VBM_ENTITY_DECALS = 16;
 const Uint32 CVBMRenderer::MIN_VBMDECAL_VERTEXES = 32768;
 // Eyeglint texture path
 const Char CVBMRenderer::EYEGLINT_TEXTURE_PATH[] = "general/eyeglint.tga";
+// Glow shell texture path
+const Char CVBMRenderer::GLOWSHELL_TEXTURE_PATH[] = "general/shellchrome.tga";
 // Default lightmap sampling offset
 const Float CVBMRenderer::DEFAULT_LIGHTMAP_SAMPLE_OFFSET = 16;
 
@@ -80,6 +82,7 @@ CVBMRenderer::CVBMRenderer( void ):
 	m_pCvarUseBumpData(nullptr),
 	m_pCvarLightRatio(nullptr),
 	m_pCvarDrawPlayer(nullptr),
+	m_pCvarGlowShellFrequency(nullptr),
 	m_pShader(nullptr),
 	m_pDecalVBO(nullptr),
 	m_pTempDrawVBO(nullptr),
@@ -96,6 +99,7 @@ CVBMRenderer::CVBMRenderer( void ):
 	m_pBoneTransform(nullptr),
 	m_pWeightBoneTransform(nullptr),
 	m_pGlintTexture(nullptr),
+	m_pGlowShellTexture(nullptr),
 	m_pCacheModel(nullptr),
 	m_pCurrentEntity(nullptr),
 	m_pStudioHeader(nullptr),
@@ -179,6 +183,7 @@ bool CVBMRenderer::Init( void )
 	m_pCvarUseBumpData = gConsole.CreateCVar(CVAR_FLOAT, (FL_CV_CLIENT|FL_CV_SAVE), "r_model_bumpdata", "0", "Controls whether models should use BSP bump data for lighting.");
 	m_pCvarLightRatio = gConsole.CreateCVar(CVAR_FLOAT, (FL_CV_CLIENT|FL_CV_SAVE), "r_model_light_ratio", "0.5", "Controls division ratio between ambient and direct lighting for non-bump mapped lighting fetches.");
 	m_pCvarDrawPlayer = gConsole.CreateCVar(CVAR_FLOAT, FL_CV_CLIENT, "r_drawlocalplayer", "0", "Controls the rendering of the local player model. For debug purposes.");
+	m_pCvarGlowShellFrequency = gConsole.CreateCVar(CVAR_FLOAT, FL_CV_CLIENT, "r_glowshellfreqency", "2.2", "Glow shell frequency.");
 
 	CString minvalue;
 	minvalue << DEFAULT_LIGHTMAP_SAMPLE_OFFSET;
@@ -294,6 +299,7 @@ bool CVBMRenderer::InitGL( void )
 		m_attribs.a_texcoord2 = m_pShader->InitAttribute("in_texcoord2", 2, GL_FLOAT, sizeof(vbm_glvertex_t), OFFSET(vbm_glvertex_t, texcoord2));
 		m_attribs.a_boneindexes = m_pShader->InitAttribute("in_boneindexes", MAX_VBM_BONEWEIGHTS, GL_FLOAT, sizeof(vbm_glvertex_t), OFFSET(vbm_glvertex_t, boneindexes));
 		m_attribs.a_boneweights = m_pShader->InitAttribute("in_boneweights", MAX_VBM_BONEWEIGHTS, GL_FLOAT, sizeof(vbm_glvertex_t), OFFSET(vbm_glvertex_t, boneweights));
+		m_attribs.a_expandvector = m_pShader->InitAttribute("in_expandvector", 3, GL_FLOAT, sizeof(vbm_glvertex_t), OFFSET(vbm_glvertex_t, expandvector));
 
 		if(m_isVertexFetchSupported)
 			m_attribs.a_flexcoord = m_pShader->InitAttribute("in_flexcoord", 2, GL_FLOAT, sizeof(vbm_glvertex_t), OFFSET(vbm_glvertex_t, flexcoord));
@@ -304,7 +310,8 @@ bool CVBMRenderer::InitGL( void )
 			|| !R_CheckShaderVertexAttribute(m_attribs.a_texcoord1, "in_texcoord1", m_pShader, Sys_ErrorPopup)
 			|| !R_CheckShaderVertexAttribute(m_attribs.a_texcoord2, "in_texcoord2", m_pShader, Sys_ErrorPopup)
 			|| !R_CheckShaderVertexAttribute(m_attribs.a_boneindexes, "in_boneindexes", m_pShader, Sys_ErrorPopup)
-			|| !R_CheckShaderVertexAttribute(m_attribs.a_boneweights, "in_boneweights", m_pShader, Sys_ErrorPopup))
+			|| !R_CheckShaderVertexAttribute(m_attribs.a_boneweights, "in_boneweights", m_pShader, Sys_ErrorPopup)
+			|| !R_CheckShaderVertexAttribute(m_attribs.a_expandvector, "in_expandvector", m_pShader, Sys_ErrorPopup))
 			return false;
 
 		if(m_isVertexFetchSupported && !R_CheckShaderVertexAttribute(m_attribs.a_flexcoord, "in_flexcoord", m_pShader, Sys_ErrorPopup))
@@ -388,6 +395,7 @@ bool CVBMRenderer::InitGL( void )
 		m_attribs.u_vorigin = m_pShader->InitUniform("v_origin", CGLSLShader::UNIFORM_FLOAT3);
 		m_attribs.u_vright = m_pShader->InitUniform("v_right", CGLSLShader::UNIFORM_FLOAT3);
 		m_attribs.u_caustics_interp = m_pShader->InitUniform("caust_interp", CGLSLShader::UNIFORM_NOSYNC);
+		m_attribs.u_expanddistance = m_pShader->InitUniform("expanddistance", CGLSLShader::UNIFORM_FLOAT1);
 
 		if(!R_CheckShaderUniform(m_attribs.u_flextexture, "flextexture", m_pShader, Sys_ErrorPopup)
 			|| !R_CheckShaderUniform(m_attribs.u_flextexturesize, "flextexture_size", m_pShader, Sys_ErrorPopup)
@@ -446,13 +454,15 @@ bool CVBMRenderer::InitGL( void )
 		m_attribs.u_d_bumpmapping = m_pShader->InitUniform("d_bumpmapping", CGLSLShader::UNIFORM_INT1);
 		m_attribs.u_d_numdlights = m_pShader->InitUniform("d_numdlights", CGLSLShader::UNIFORM_INT1);
 		m_attribs.u_d_blendmultipass = m_pShader->InitUniform("d_blendmultipass", CGLSLShader::UNIFORM_INT1);
+		m_attribs.u_d_glowshell = m_pShader->InitUniform("d_glowshell", CGLSLShader::UNIFORM_INT1);
 
 		if(!R_CheckShaderUniform(m_attribs.u_d_numlights, "num_lights", m_pShader, Sys_ErrorPopup)
 			|| !R_CheckShaderUniform(m_attribs.u_d_chrome, "chrome", m_pShader, Sys_ErrorPopup)
 			|| !R_CheckShaderUniform(m_attribs.u_d_specular, "specular", m_pShader, Sys_ErrorPopup)
 			|| !R_CheckShaderUniform(m_attribs.u_d_luminance, "luminance", m_pShader, Sys_ErrorPopup)
 			|| !R_CheckShaderUniform(m_attribs.u_d_bumpmapping, "bumpmapping", m_pShader, Sys_ErrorPopup)
-			|| !R_CheckShaderUniform(m_attribs.u_d_blendmultipass, "blendmultipass", m_pShader, Sys_ErrorPopup))
+			|| !R_CheckShaderUniform(m_attribs.u_d_blendmultipass, "blendmultipass", m_pShader, Sys_ErrorPopup)
+			|| !R_CheckShaderUniform(m_attribs.u_d_glowshell, "d_glowshell", m_pShader, Sys_ErrorPopup))
 			return false;
 
 		for(Uint32 i = 0; i < MAX_BATCH_LIGHTS; i++)
@@ -621,6 +631,13 @@ bool CVBMRenderer::InitGame( void )
 	{
 		Con_Printf("%s - Failed to load '%s'.\n", __FUNCTION__, EYEGLINT_TEXTURE_PATH);
 		m_pGlintTexture = pTextureManager->GetDummyTexture();
+	}
+
+	m_pGlowShellTexture = pTextureManager->LoadTexture(GLOWSHELL_TEXTURE_PATH, RS_GAME_LEVEL);
+	if(!m_pGlowShellTexture)
+	{
+		Con_Printf("%s - Failed to load '%s'.\n", __FUNCTION__, GLOWSHELL_TEXTURE_PATH);
+		m_pGlowShellTexture = pTextureManager->GetDummyTexture();
 	}
 
 	BuildVBOs();
@@ -1376,6 +1393,7 @@ bool CVBMRenderer::SetModel( void )
 	{
 		// Build cache entry for this VBM
 		BuildVBMVBO(pcache);
+
 		// Mark as having GL data
 		pmodel->isloaded = true;
 	}
@@ -1676,39 +1694,103 @@ void CVBMRenderer::BuildVBMVBO( vbmcache_t* pvbmcache )
 	//
 	// Compile in vertexes
 	//
+	ExpandNormalMap_t expandnormalmap;
 	vbm_glvertex_t *pvboverts = new vbm_glvertex_t[pvbm->numverts];
 	const vbmvertex_t* pvbmverts = pvbm->getVertexes();
+
 	for(Int32 i = 0; i < pvbm->numverts; i++)
 	{
-		Math::VectorCopy(pvbmverts[i].origin, pvboverts[i].origin);
-		Math::VectorCopy(pvbmverts[i].normal, pvboverts[i].normal);
-		Math::VectorCopy(pvbmverts[i].tangent, pvboverts[i].tangent);
+		vbm_glvertex_t& destvertex = pvboverts[i];
+		const vbmvertex_t& srcvertex = pvbmverts[i];
 
-		pvboverts[i].texcoord1[0] = pvbmverts[i].texcoord[0];
-		pvboverts[i].texcoord1[1] = pvbmverts[i].texcoord[1];
+		Math::VectorCopy(srcvertex.origin, destvertex.origin);
+		Math::VectorCopy(srcvertex.normal, destvertex.normal);
+		Math::VectorCopy(srcvertex.tangent, destvertex.tangent);
 
-		if( pvbmverts[i].flexvertindex != -1 )
+		destvertex.texcoord1[0] = srcvertex.texcoord[0];
+		destvertex.texcoord1[1] = srcvertex.texcoord[1];
+
+		if( srcvertex.flexvertindex != -1 )
 		{
 			Uint32 row_verts = VBM_FLEXTEXTURE_SIZE/3;
-			Uint32 tcy = (pvbmverts[i].flexvertindex + 1) / row_verts;
-			Uint32 tcx = (pvbmverts[i].flexvertindex + 1) % row_verts;
+			Uint32 tcy = (srcvertex.flexvertindex + 1) / row_verts;
+			Uint32 tcx = (srcvertex.flexvertindex + 1) % row_verts;
 
-			pvboverts[i].flexcoord[0] = static_cast<Float>(tcx*3) / static_cast<Float>(VBM_FLEXTEXTURE_SIZE);
-			pvboverts[i].flexcoord[1] = static_cast<Float>(tcy*3) / static_cast<Float>(VBM_FLEXTEXTURE_SIZE);
+			destvertex.flexcoord[0] = static_cast<Float>(tcx*3) / static_cast<Float>(VBM_FLEXTEXTURE_SIZE);
+			destvertex.flexcoord[1] = static_cast<Float>(tcy*3) / static_cast<Float>(VBM_FLEXTEXTURE_SIZE);
 		}
 		else
 		{
-			pvboverts[i].flexcoord[0] = 0;
-			pvboverts[i].flexcoord[1] = 0;
+			destvertex.flexcoord[0] = 0;
+			destvertex.flexcoord[1] = 0;
 		}
 
 		for(Uint32 k = 0; k < MAX_VBM_BONEWEIGHTS; k++)
 		{
-			pvboverts[i].boneindexes[k] = pvbmverts[i].boneindexes[k];
-			pvboverts[i].boneweights[k] = (static_cast<Float>(pvbmverts[i].boneweights[k])/255.0f);
+			destvertex.boneindexes[k] = srcvertex.boneindexes[k];
+			destvertex.boneweights[k] = (static_cast<Float>(srcvertex.boneweights[k])/255.0f);
 		}
 
-		VBM_NormalizeWeights(pvboverts[i].boneweights, MAX_VBM_BONEWEIGHTS);
+		VBM_NormalizeWeights(destvertex.boneweights, MAX_VBM_BONEWEIGHTS);
+
+		// Add to vertex->shared normal map
+		ExpandNormalMap_t::iterator it = expandnormalmap.find(srcvertex.origin);
+		if(it == expandnormalmap.end())
+		{
+			std::pair<Vector, GatherNormalVertexes_t> pair(srcvertex.origin, GatherNormalVertexes_t());
+			it = expandnormalmap.insert(pair).first;
+		}
+
+		it->second.insert(i);
+	}
+
+	// Calculate final expansion normals for glowshell effect
+	ExpandNormalMap_t::iterator itexpand = expandnormalmap.begin();
+	while(itexpand != expandnormalmap.end())
+	{
+		GatherNormalVertexes_t& vertexes = itexpand->second;
+
+		// Calculate coalesced normal
+		Vector gathernormal;
+		GatherNormalVertexes_t::iterator itvertex = vertexes.begin();
+		while(itvertex != vertexes.end())
+		{
+			Int32 vertexindex = (*itvertex);
+			itvertex++;
+
+			const vbmvertex_t& vertex = pvbmverts[vertexindex];
+			Math::VectorAdd(gathernormal, vertex.normal, gathernormal);
+		}
+
+		if(!gathernormal.IsZero())
+		{
+			Float divider = 1.0f / static_cast<Float>(vertexes.size());
+			Math::VectorScale(gathernormal, divider, gathernormal);
+			gathernormal.Normalize();
+
+			// Insert final into vbo data
+			itvertex = vertexes.begin();
+			while(itvertex != vertexes.end())
+			{
+				Int32 vertexindex = (*itvertex);
+				itvertex++;
+
+				vbm_glvertex_t& vertex = pvboverts[vertexindex];
+				vertex.expandvector = gathernormal;
+			}
+		}
+		else
+		{
+			// This happens when two opposing faces use the same vertexes
+			itvertex = vertexes.begin();
+			Int32 vertexindex = (*itvertex);
+
+			const vbmvertex_t& srcvertex = pvbmverts[vertexindex];
+			vbm_glvertex_t& dstvertex = pvboverts[vertexindex];
+			Math::VectorCopy(srcvertex.normal, dstvertex.expandvector);
+		}
+
+		itexpand++;
 	}
 
 	// Set the offsets to zero
@@ -2674,8 +2756,8 @@ void CVBMRenderer::GetModelLights( void )
 
 	// collect strongest modellights
 	Uint32 nummodellights = 0;
-	mlight_t* plightslist[MAX_ENT_ACTIVE_DLIGHTS] = { nullptr };
-	Float lightstrengths[MAX_ENT_ACTIVE_DLIGHTS] = { 0 };
+	mlight_t* plightslist[MAX_ENT_ACTIVE_MLIGHTS] = { nullptr };
+	Float lightstrengths[MAX_ENT_ACTIVE_MLIGHTS] = { 0 };
 
 	// Optimization: Only trace against static elights if position changed
 	// since last check
@@ -2753,9 +2835,9 @@ void CVBMRenderer::GetModelLights( void )
 		Float strength = (mlight->color.x + mlight->color.y + mlight->color.z)/3.0f;
 		strength *= clamp((dist/radius-1.0) * -1.0, 0.0, 1.0);
 
-		if(nummodellights == MAX_ENT_ACTIVE_DLIGHTS)
+		if(nummodellights == MAX_ENT_ACTIVE_MLIGHTS)
 		{
-			for(Uint32 j = 0; j < MAX_ENT_ACTIVE_DLIGHTS; j++)
+			for(Uint32 j = 0; j < MAX_ENT_ACTIVE_MLIGHTS; j++)
 			{
 				if(strength > lightstrengths[j])
 				{
@@ -3206,8 +3288,156 @@ bool CVBMRenderer::Render( Int32 flags )
 			return false;
 	}
 
+	Int32 highlightStyle = g_pCvarHighlightStyle->GetValue();
+	Int32 realrenderfx = R_GetRealRenderFx(m_pCurrentEntity, highlightStyle, true);
+	if(realrenderfx == RenderFx_GlowShell)
+	{
+		if(!DrawGlowShell(highlightStyle))
+			return false;
+	}
+
 	if(!DrawDebug())
 		return false;
+
+	return true;
+}
+
+//=============================================
+//
+//
+//=============================================
+bool CVBMRenderer::DrawGlowShell( Int32 highlightStyle )
+{
+	m_pShader->SetUniform1i(m_attribs.u_d_numlights, 0);
+	m_pShader->SetUniform1i(m_attribs.u_d_bumpmapping, FALSE);
+	m_pShader->SetUniform1i(m_attribs.u_d_luminance, FALSE);
+	m_pShader->SetUniform1i(m_attribs.u_d_specular, FALSE);
+
+	m_pShader->SetUniform1i(m_attribs.u_d_chrome, TRUE);
+	m_pShader->SetUniform1i(m_attribs.u_d_glowshell, TRUE);
+
+	if(!m_pShader->SetDeterminator(m_attribs.d_alphatest, ALPHATEST_DISABLED, false) 
+		|| !m_pShader->SetDeterminator(m_attribs.d_shadertype, vbm_texonly, false)
+		|| !m_pShader->SetDeterminator(m_attribs.d_flexes, FALSE))
+		return false;
+
+	if(!m_pShader->SetDeterminator(m_attribs.d_shadertype, rns.fog.settings.active ? vbm_texonly_fog : vbm_texonly))
+		return false;
+
+	if(rns.fog.settings.active)
+	{
+		m_pShader->SetUniform3f(m_attribs.u_fogcolor, 0, 0, 0);
+		m_pShader->SetUniform2f(m_attribs.u_fogparams, rns.fog.settings.end, 1.0f/(static_cast<Float>(rns.fog.settings.end)- static_cast<Float>(rns.fog.settings.start)));
+	}
+
+	m_pShader->EnableAttribute(m_attribs.a_expandvector);
+
+	glEnable(GL_BLEND);
+	glBlendFunc(GL_ONE, GL_ONE);
+	glDepthMask(GL_FALSE);
+	
+	Vector color;
+	Float renderamt;
+	if(m_pCurrentEntity->curstate.renderfx == RenderFx_ObjectHighlight)
+	{
+		const Vector& rendercolor = m_pCurrentEntity->curstate.rendercolor;
+		if(!rendercolor.IsZero())
+			Math::VectorScale(m_pCurrentEntity->curstate.rendercolor, 1.0/255.0, color);
+		else
+			color = Vector(0, 1, 0);
+
+		if(highlightStyle == HIGHLIGHT_STYLE_COMBINED)
+			renderamt = 0;
+		else if(m_pCurrentEntity->curstate.renderamt > 0)
+			renderamt = m_pCurrentEntity->curstate.renderamt;
+		else
+			renderamt = g_pCvarHighlightShellOffset->GetValue();
+	}
+	else
+	{
+		renderamt = m_pCurrentEntity->curstate.renderamt;
+
+		if(!m_pCurrentEntity->curstate.rendercolor.IsZero())
+			Math::VectorScale(m_pCurrentEntity->curstate.rendercolor, 1.0/255.0, color);
+		else
+			color = Vector(1, 1, 1);
+	}
+
+	Float alpha = (Float)m_pCurrentEntity->curstate.renderamt / 255.0f;
+	m_pShader->SetUniform4f(m_attribs.u_color, color.x, color.y, color.z, alpha);
+
+	Float glowshellfreq = m_pCvarGlowShellFrequency->GetValue();
+
+	Vector chromeorigin;
+	chromeorigin[0] = cos(glowshellfreq * rns.time) * 4000.0f;
+	chromeorigin[1] = sin(glowshellfreq * rns.time) * 4000.0f;
+	chromeorigin[2] = cos(glowshellfreq * rns.time * 0.33) * 4000.0f;
+
+	m_pShader->SetUniform3f(m_attribs.u_vorigin, chromeorigin[0], chromeorigin[1], chromeorigin[2]);
+	m_pShader->SetUniform3f(m_attribs.u_vright, rns.view.v_right[0], rns.view.v_right[1], rns.view.v_right[2]);
+
+	Float scale = clamp(renderamt, 0, 255) * 0.05;
+	m_pShader->SetUniform1f(m_attribs.u_expanddistance, scale);
+
+	// If no offset and not transparent, use equal depth test
+	if(!scale && !R_IsEntityTransparent(*m_pCurrentEntity))
+		glDepthFunc(GL_EQUAL);
+
+	// Fix overlapping sampler issue
+	if(!m_pShader->PerformPreRenderChecks())
+		return false;
+
+	R_ValidateShader(m_pShader);
+
+	for (Int32 i = 0; i < m_pVBMHeader->numbodyparts; i++)
+	{
+		SetupModel(i, VBM_LOD_DISTANCE);
+
+		// Calculate flexes if we have any
+		if(m_pExtraInfo && m_pVBMSubModel->flexinfoindex != NO_POSITION)
+		{
+			if(!SetupFacialFlexTexture())
+				return false;
+
+			if( m_isVertexFetchSupported )
+				CalculateFlexesHW(m_pVBMSubModel);
+			else
+				CalculateFlexesSW(m_pVBMSubModel);
+		}
+
+		// Bind the chrome shell texture at the appropriate unit
+		m_pShader->ResetSamplerIndex(m_firstTextureUnit);
+		Int32 samplerIndex = m_pShader->AutoSetSamplerUniform(m_attribs.u_texture0);
+		R_Bind2DTexture(GL_TEXTURE0_ARB + samplerIndex, m_pGlowShellTexture->palloc->gl_index);
+
+		for(Uint32 j = 0; j < m_pVBMSubModel->nummeshes; j++)
+		{
+			const vbmmesh_t* pmesh = m_pVBMSubModel->getMesh(m_pVBMHeader, j);
+			if(pmesh->numbones)
+				SetShaderBoneTransform(m_pWeightBoneTransform, pmesh->getBones(m_pVBMHeader), pmesh->numbones);
+
+			m_pShader->DrawElements(GL_TRIANGLES, pmesh->num_indexes, GL_UNSIGNED_INT, BUFFER_OFFSET(m_pVBMHeader->ibooffset+pmesh->start_index));
+		}
+
+		if(m_pExtraInfo && m_pVBMSubModel->flexinfoindex != NO_POSITION)
+		{
+			if(!ResetFacialFlexTexture())
+				return false;
+		}
+	}
+
+	m_pShader->SetUniform4f(m_attribs.u_color, 1.0, 1.0, 1.0, 1.0);
+	m_pShader->SetUniform1i(m_attribs.u_d_chrome, FALSE);
+	m_pShader->DisableAttribute(m_attribs.a_expandvector);
+
+	if(rns.fog.settings.active)
+		m_pShader->SetUniform3f(m_attribs.u_fogcolor, rns.fog.settings.color[0], rns.fog.settings.color[1], rns.fog.settings.color[2]);
+
+	glDepthMask(GL_TRUE);
+	glDisable(GL_BLEND);
+
+	if(!scale && !R_IsEntityTransparent(*m_pCurrentEntity))
+		glDepthFunc(GL_LEQUAL);
 
 	return true;
 }
@@ -3365,6 +3595,7 @@ bool CVBMRenderer::SetupRenderer( void )
 	m_pShader->SetUniform1i(m_attribs.u_d_specular, FALSE);
 	m_pShader->SetUniform1i(m_attribs.u_d_luminance, FALSE);
 	m_pShader->SetUniform1i(m_attribs.u_d_bumpmapping, FALSE);
+	m_pShader->SetUniform1i(m_attribs.u_d_glowshell, FALSE);
 
 	m_pShader->EnableAttribute(m_attribs.a_normal);
 	m_pShader->EnableAttribute(m_attribs.a_tangent);
@@ -4001,6 +4232,8 @@ bool CVBMRenderer::DrawMesh( en_material_t *pmaterial, const vbmmesh_t *pmesh, b
 		// Fullbright with default or fullbright color
 		if(!pmaterial->fullbrightcolor.IsZero())
 			m_pShader->SetUniform4f(m_attribs.u_color, pmaterial->fullbrightcolor.x, pmaterial->fullbrightcolor.y, pmaterial->fullbrightcolor.z, m_renderAlpha);
+		else
+			m_pShader->SetUniform4f(m_attribs.u_color, 1.0, 1.0, 1.0, m_renderAlpha);
 
 		result = m_pShader->SetDeterminator(m_attribs.d_shadertype, rns.fog.settings.active ? vbm_texonly_fog : vbm_texonly);
 	}
@@ -5285,26 +5518,6 @@ bool CVBMRenderer::DrawWireframe( void )
 	m_pShader->EnableSync(m_attribs.u_fogcolor);
 	m_pShader->EnableSync(m_attribs.u_fogparams);
 
-	// Reset any samplers altogether
-	m_pShader->ResetSamplerIndex();
-
-	if(m_pVBMHeader->flags & VBM_HAS_FLEXES && m_isVertexFetchSupported)
-	{
-		m_pShader->EnableAttribute(m_attribs.a_flexcoord);
-
-		if(!m_pShader->SetDeterminator(m_attribs.d_flexes, TRUE, false))
-			return false;
-
-		// Use AutoSetSamplerUniform always, even if we only use one unit
-		Int32 textureIndex = m_pShader->AutoSetSamplerUniform(m_attribs.u_flextexture);
-		R_Bind2DTexture(GL_TEXTURE0_ARB + textureIndex, m_pFlexTexture->gl_index);
-	}
-	else
-	{
-		if(!m_pShader->SetDeterminator(m_attribs.d_flexes, FALSE, false))
-			return false;
-	}
-
 	if(!m_pShader->SetDeterminator(m_attribs.d_alphatest, ALPHATEST_DISABLED, false))
 		return false;
 
@@ -5337,6 +5550,22 @@ bool CVBMRenderer::DrawWireframe( void )
 	{
 		SetupModel(i, VBM_LOD_DISTANCE);
 
+		// Calculate flexes if we have any
+		if(m_pExtraInfo && m_pVBMSubModel->flexinfoindex != NO_POSITION)
+		{
+			if(!SetupFacialFlexTexture())
+				return false;
+
+			if( m_isVertexFetchSupported )
+				CalculateFlexesHW(m_pVBMSubModel);
+			else
+				CalculateFlexesSW(m_pVBMSubModel);
+		}
+
+		if(!m_pShader->VerifyDeterminators())
+			return false;
+
+		// Draw the meshes
 		for (Int32 j = 0; j < m_pVBMSubModel->nummeshes; j++) 
 		{
 			const vbmmesh_t *pmesh = m_pVBMSubModel->getMesh(m_pVBMHeader, j);
@@ -5348,12 +5577,16 @@ bool CVBMRenderer::DrawWireframe( void )
 
 			m_pShader->DrawElements(GL_TRIANGLES, pmesh->num_indexes, GL_UNSIGNED_INT, BUFFER_OFFSET(m_pVBMHeader->ibooffset+pmesh->start_index));
 		}
+
+		// Reset flexes if used
+		if(m_pExtraInfo && m_pVBMSubModel->flexinfoindex != NO_POSITION)
+		{
+			if(!ResetFacialFlexTexture())
+				return false;
+		}
 	}
 
 	glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
-
-	if(m_pVBMHeader->flags & VBM_HAS_FLEXES && m_isVertexFetchSupported)
-		m_pShader->DisableAttribute(m_attribs.a_flexcoord);
 
 	if(g_pCvarWireFrame->GetValue() >= 2)
 		glEnable(GL_DEPTH_TEST);
@@ -5603,7 +5836,7 @@ void CVBMRenderer::CreateDecal( const Vector& position, const Vector& normal, de
 			if(!pboneids)
 				continue;
 
-			if(psubmodel->flexinfoindex != -1 && !m_isVertexFetchSupported)
+			if(psubmodel->flexinfoindex != NO_POSITION && !m_isVertexFetchSupported)
 				continue;
 
 			const vbmvertex_t *triverts[3] = { nullptr };
@@ -6165,6 +6398,7 @@ bool CVBMRenderer::DrawModelDecals( void )
 
 	// Set neutral color as fog color
 	m_pShader->SetUniform3f(m_attribs.u_fogcolor, 0.5, 0.5, 0.5);
+	m_pShader->SetUniform4f(m_attribs.u_color, 1.0, 1.0, 1.0, 1.0);
 
 	// Last used decal rendermode
 	decal_rendermode_t renderMode = DECAL_RENDERMODE_NONE;
@@ -6380,7 +6614,7 @@ bool CVBMRenderer::DrawNormalSubmodels( void )
 	{
 		SetupModel(i, VBM_LOD_DISTANCE);
 
-		if(m_pVBMSubModel->flexinfoindex != -1)
+		if(m_pVBMSubModel->flexinfoindex != NO_POSITION)
 			continue;
 
 		if(m_numDrawSubmodels == RENDERED_SUBMODELS_ALLOC_SIZE)
@@ -6421,36 +6655,14 @@ bool CVBMRenderer::DrawFlexedSubmodels( void )
 	if(!(m_pVBMHeader->flags & VBM_HAS_FLEXES))
 		return true;
 
-	if(m_isVertexFetchSupported)
-	{
-		m_pShader->EnableSync(m_attribs.u_flextexture);
-		m_pShader->EnableSync(m_attribs.u_flextexturesize);
-
-		m_pShader->EnableAttribute(m_attribs.a_flexcoord);
-
-		// Always use AutoSetSamplerUniform if overlap checks are present
-		m_pShader->ResetSamplerIndex();
-		Int32 textureIndex = m_pShader->AutoSetSamplerUniform(m_attribs.u_flextexture);
-		R_Bind2DTexture(GL_TEXTURE0_ARB + textureIndex, m_pFlexTexture->gl_index);
-
-		m_pShader->SetUniform1f(m_attribs.u_flextexturesize, VBM_FLEXTEXTURE_SIZE);
-		m_firstTextureUnit = textureIndex + 1;
-
-		if(!m_pShader->SetDeterminator(m_attribs.d_flexes, TRUE, false))
-			return false;
-
-		m_useFlexes = true;
-	}
-	else
-	{
-		m_firstTextureUnit = 0;
-	}
+	if(!SetupFacialFlexTexture())
+		return false;
 
 	for (Int32 i = 0; i < m_pVBMHeader->numbodyparts; i++)
 	{
 		SetupModel(i, VBM_LOD_NONE);
 
-		if(m_pVBMSubModel->flexinfoindex == -1)
+		if(m_pVBMSubModel->flexinfoindex == NO_POSITION)
 			continue;
 
 		// Calculate flexes if we have any
@@ -6486,15 +6698,58 @@ bool CVBMRenderer::DrawFlexedSubmodels( void )
 			return false;
 	}
 
-	if(m_isVertexFetchSupported)
-	{
-		if(!m_pShader->SetDeterminator(m_attribs.d_flexes, FALSE, false))
-			return false;
-
-		m_pShader->DisableAttribute(m_attribs.a_flexcoord);
-	}
+	if(!ResetFacialFlexTexture())
+		return false;
 
 	m_useFlexes = false;
+	return true;
+}
+
+//=============================================
+//
+//
+//=============================================
+bool CVBMRenderer::SetupFacialFlexTexture( void )
+{
+	if(!m_isVertexFetchSupported)
+	{
+		m_firstTextureUnit = 0;
+		return true;
+	}
+
+	m_pShader->EnableSync(m_attribs.u_flextexture);
+	m_pShader->EnableSync(m_attribs.u_flextexturesize);
+
+	m_pShader->EnableAttribute(m_attribs.a_flexcoord);
+
+	// Always use AutoSetSamplerUniform if overlap checks are present
+	m_pShader->ResetSamplerIndex();
+	Int32 textureIndex = m_pShader->AutoSetSamplerUniform(m_attribs.u_flextexture);
+	R_Bind2DTexture(GL_TEXTURE0_ARB + textureIndex, m_pFlexTexture->gl_index);
+
+	m_pShader->SetUniform1f(m_attribs.u_flextexturesize, VBM_FLEXTEXTURE_SIZE);
+	m_firstTextureUnit = textureIndex + 1;
+
+	if(!m_pShader->SetDeterminator(m_attribs.d_flexes, TRUE, false))
+		return false;
+
+	m_useFlexes = true;
+	return true;
+}
+
+//=============================================
+//
+//
+//=============================================
+bool CVBMRenderer::ResetFacialFlexTexture( void )
+{
+	if(!m_isVertexFetchSupported)
+		return true;
+
+	if(!m_pShader->SetDeterminator(m_attribs.d_flexes, FALSE, false))
+		return false;
+
+	m_pShader->DisableAttribute(m_attribs.a_flexcoord);
 	return true;
 }
 
@@ -7507,6 +7762,21 @@ bool CVBMRenderer::DrawAura( cl_entity_t *pEntity, const Vector& color, Float al
 	{
 		SetupModel(i, VBM_LOD_DISTANCE);
 
+		// Calculate flexes if we have any
+		if(m_pExtraInfo && m_pVBMSubModel->flexinfoindex != NO_POSITION)
+		{
+			if(!SetupFacialFlexTexture())
+				return false;
+
+			if( m_isVertexFetchSupported )
+				CalculateFlexesHW(m_pVBMSubModel);
+			else
+				CalculateFlexesSW(m_pVBMSubModel);
+		}
+
+		if(!m_pShader->VerifyDeterminators())
+			return false;
+
 		for (Int32 j = 0; j < m_pVBMSubModel->nummeshes; j++) 
 		{
 			const vbmmesh_t *pmesh = m_pVBMSubModel->getMesh(m_pVBMHeader, j);
@@ -7517,6 +7787,12 @@ bool CVBMRenderer::DrawAura( cl_entity_t *pEntity, const Vector& color, Float al
 			R_ValidateShader(m_pShader);
 
 			m_pShader->DrawElements(GL_TRIANGLES, pmesh->num_indexes, GL_UNSIGNED_INT, BUFFER_OFFSET(m_pVBMHeader->ibooffset+pmesh->start_index));
+		}
+
+		if(m_pExtraInfo && m_pVBMSubModel->flexinfoindex != NO_POSITION)
+		{
+			if(!ResetFacialFlexTexture())
+				return false;
 		}
 	}
 
@@ -7546,8 +7822,7 @@ void CVBMRenderer::DispatchClientEvents( void )
 	// Manage wrap-around
 	if (flframe < m_pCurrentEntity->eventframe)
 	{
-		if(m_pExtraInfo->paniminfo->prevframe_sequence == m_pCurrentEntity->curstate.sequence 
-			&& m_pExtraInfo->paniminfo->prevframe_frame > flframe)
+		if(m_pExtraInfo->paniminfo->prevframe_sequence == m_pCurrentEntity->curstate.sequence && m_pExtraInfo->paniminfo->prevframe_frame > flframe)
 		{
 			for (Int32 i = 0; i < pseqdesc->numevents; i++)
 			{
@@ -7750,6 +8025,8 @@ bool CVBMRenderer::DrawHitBoxes( void )
 	glEnable(GL_BLEND);
 	glBlendFunc (GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
+	glLineWidth(1.0);
+
 	TR_VBMSetHullInfo(m_pCurrentEntity->pvbmhulldata, m_pCurrentEntity->pmodel, ZERO_VECTOR, ZERO_VECTOR, m_pCurrentEntity->curstate, cls.cl_time, HULL_POINT);
 	entity_vbmhulldata_t* pdata = m_pCurrentEntity->pvbmhulldata;
 
@@ -7765,7 +8042,16 @@ bool CVBMRenderer::DrawHitBoxes( void )
 		const Float* pcolor = RANDOM_COLOR_ARRAY[pbbox->group%NUM_RANDOM_COLORS];
 		m_pShader->SetUniform4f(m_attribs.u_color, pcolor[0], pcolor[1], pcolor[2], 0.25);
 
+		// Draw with blending
 		DrawBox(pbbox->bbmin, pbbox->bbmax);
+
+		// Draw without blending in wireframe
+		glDisable(GL_BLEND);
+		glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
+		DrawBox(pbbox->bbmin, pbbox->bbmax);
+
+		glEnable(GL_BLEND);
+		glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
 	}
 
 	glEnable(GL_CULL_FACE);
@@ -7795,8 +8081,6 @@ bool CVBMRenderer::DrawBoundingBox( void )
 
 	glDepthMask(GL_FALSE);
 	glDisable (GL_CULL_FACE);
-	glEnable(GL_BLEND);
-	glBlendFunc (GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
 	Float matrix[3][4] = { 0 };
 	matrix[0][0] = matrix[1][1] = matrix[2][2] = 1.0;
@@ -7811,10 +8095,19 @@ bool CVBMRenderer::DrawBoundingBox( void )
 	const Float* pcolor = RANDOM_COLOR_ARRAY[m_pCurrentEntity->entindex%NUM_RANDOM_COLORS];
 	m_pShader->SetUniform4f(m_attribs.u_color, pcolor[0], pcolor[1], pcolor[2], 0.25);
 
+	// Draw outline of bbox
+	glLineWidth(1.0);
+	glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
 	DrawBox(m_mins, m_maxs);
 
-	// Draw wireframe outline(do it like Q2 does, cause I like how it looks)
+	glEnable(GL_BLEND);
+	glBlendFunc (GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+	glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+
+	DrawBox(m_mins, m_maxs);
 	glDisable(GL_BLEND);
+
+	// Draw wireframe outline(do it like Q2 does, cause I like how it looks)
 	m_pShader->SetUniform4f(m_attribs.u_color, 1.0, 1.0, 1.0, 1.0);
 	Vector triverts[3];
 
@@ -8365,8 +8658,6 @@ bool CVBMRenderer::DrawHullBoundingBox( void )
 
 	glDepthMask(GL_FALSE);
 	glDisable (GL_CULL_FACE);
-	glEnable(GL_BLEND);
-	glBlendFunc (GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
 	Float matrix[3][4] = { 0 };
 	matrix[0][0] = matrix[1][1] = matrix[2][2] = 1.0;
@@ -8385,65 +8676,21 @@ bool CVBMRenderer::DrawHullBoundingBox( void )
 	Math::VectorAdd(m_pCurrentEntity->curstate.mins, m_pCurrentEntity->curstate.origin, mins);
 	Math::VectorAdd(m_pCurrentEntity->curstate.maxs, m_pCurrentEntity->curstate.origin, maxs);
 
-	DrawBox(mins, maxs);
-
-	// Draw wireframe outline(do it like Q2 does, cause I like how it looks)
-	glDisable(GL_BLEND);
-
-	Vector vTemp;
-	for (Uint32 i = 0; i < 8; i++)
-	{
-		if ( i & 1 ) 
-			vTemp[0] = mins[0];
-		else 
-			vTemp[0] = maxs[0];
-
-		if ( i & 2 ) 
-			vTemp[1] = mins[1];
-		else 
-			vTemp[1] = maxs[1];
-
-		if ( i & 4 ) 
-			vTemp[2] = mins[2];
-		else 
-			vTemp[2] = maxs[2];
-
-		Math::VectorCopy( vTemp, m_bboxCorners[i] );
-	}
-
+	// Draw outline
 	glLineWidth(1.0);
 	glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
+	DrawBox(mins, maxs);
 
-	m_pShader->SetUniform4f(m_attribs.u_color, 1.0, 1.0, 1.0, 1.0);
+	// Draw box
+	glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+	glEnable(GL_BLEND);
+	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
-	m_numTempVertexes = 0;
-
-	Vector triverts[3];
-
-	Uint32 i = 0;
-	for(; i < 3; i++)
-	{
-		triverts[i] = m_bboxCorners[i];
-		BatchVertex(triverts[i]);
-	}
-
-	for(; i < 8; i++)
-	{
-		triverts[0] = triverts[1];
-		triverts[1] = triverts[2];
-		triverts[2] = m_bboxCorners[i];
-
-		for(Uint32 j = 0; j < 3; j++)
-			BatchVertex(triverts[j]);
-	}
-
-	// Draw the planes
-	m_pTempDrawVBO->VBOSubBufferData(sizeof(vbm_glvertex_t)*m_drawBufferIndex, m_tempVertexes, sizeof(vbm_glvertex_t)*m_numTempVertexes);
-	m_pShader->DrawArrays(GL_TRIANGLES, m_drawBufferIndex, m_numTempVertexes);
+	DrawBox(mins, maxs);
+	glDisable(GL_BLEND);
 
 	glEnable(GL_CULL_FACE);
 	glDepthMask(GL_TRUE);
-	glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
 
 	m_pShader->SetUniform4f(m_attribs.u_color, 1.0, 1.0, 1.0, 1.0);
 

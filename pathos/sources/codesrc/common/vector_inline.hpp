@@ -337,6 +337,16 @@ inline Vector::operator const Float *( void ) const
 }
 
 //=============================================
+// @brief Returns a const void pointer to the base of the vector
+//
+// @return Const pointer to the base of the vector
+//=============================================
+inline const void* Vector::Base( void ) const
+{
+	return &x;
+}
+
+//=============================================
 // @brief Gets the length of the vector
 //
 // @return Length of the vector

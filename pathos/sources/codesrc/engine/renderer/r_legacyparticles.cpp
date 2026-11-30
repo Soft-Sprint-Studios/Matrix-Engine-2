@@ -1201,7 +1201,6 @@ void CLegacyParticles::UpdateParticles( void )
 					pnext->type = PT_FLICKER1;
 				else
 					pnext->type = PT_FLICKER2;
-
 			}
 			break;
 		case PT_GRAVITY:
