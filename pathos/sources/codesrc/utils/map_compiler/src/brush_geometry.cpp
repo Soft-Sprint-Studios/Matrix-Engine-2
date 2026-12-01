@@ -29,23 +29,28 @@
 #include <iostream>
 #include <unordered_set>
 
-static constexpr Float EPSILON_PLANE = 0.001f;
+static constexpr Double EPSILON_PLANE = 0.01;
+
+struct dpoly_vert_t
+{
+    Double pos[3];
+};
 
 //=============================================
 // @brief
 //
 //=============================================
-static void PlaneFromPoints(const Float p0[3], const Float p1[3], const Float p2[3], Float outNormal[3], Float& outDist)
+static void PlaneFromPoints(const Float p0[3], const Float p1[3], const Float p2[3], Double outNormal[3], Double& outDist)
 {
-    Float d0[3] = { p0[0] - p1[0], p0[1] - p1[1], p0[2] - p1[2] };
-    Float d1[3] = { p2[0] - p1[0], p2[1] - p1[1], p2[2] - p1[2] };
+    Double d0[3] = { (Double)p0[0] - p1[0], (Double)p0[1] - p1[1], (Double)p0[2] - p1[2] };
+    Double d1[3] = { (Double)p2[0] - p1[0], (Double)p2[1] - p1[1], (Double)p2[2] - p1[2] };
 
     outNormal[0] = d0[1] * d1[2] - d0[2] * d1[1];
     outNormal[1] = d0[2] * d1[0] - d0[0] * d1[2];
     outNormal[2] = d0[0] * d1[1] - d0[1] * d1[0];
 
-    Float length = sqrtf(outNormal[0] * outNormal[0] + outNormal[1] * outNormal[1] + outNormal[2] * outNormal[2]);
-    if (length > 0.00001f)
+    Double length = sqrt(outNormal[0] * outNormal[0] + outNormal[1] * outNormal[1] + outNormal[2] * outNormal[2]);
+    if (length > 0.0000001)
     {
         outNormal[0] /= length;
         outNormal[1] /= length;
@@ -53,26 +58,26 @@ static void PlaneFromPoints(const Float p0[3], const Float p1[3], const Float p2
     }
     else
     {
-        outNormal[0] = 0.0f;
-        outNormal[1] = 0.0f;
-        outNormal[2] = 1.0f;
+        outNormal[0] = 0.0;
+        outNormal[1] = 0.0;
+        outNormal[2] = 1.0;
     }
 
-    outDist = p0[0] * outNormal[0] + p0[1] * outNormal[1] + p0[2] * outNormal[2];
+    outDist = (Double)p0[0] * outNormal[0] + (Double)p0[1] * outNormal[1] + (Double)p0[2] * outNormal[2];
 }
 
 //=============================================
 // @brief
 //
 //=============================================
-static std::vector<poly_vert_t> MakePlanePolygon(const Float normal[3], Float dist)
+static std::vector<dpoly_vert_t> MakePlanePolygon(const Double normal[3], Double dist)
 {
     Int32 axis = 0;
-    Float maxVal = -1.0f;
+    Double maxVal = -1.0;
 
     for (Int32 i = 0; i < 3; i++)
     {
-        Float v = fabsf(normal[i]);
+        Double v = fabs(normal[i]);
         if (v > maxVal)
         {
             maxVal = v;
@@ -80,7 +85,7 @@ static std::vector<poly_vert_t> MakePlanePolygon(const Float normal[3], Float di
         }
     }
 
-    Float up[3] = { 0.0f, 0.0f, 0.0f };
+    Double up[3] = { 0.0, 0.0, 0.0 };
     if (axis == 0 || axis == 1)
     {
         up[2] = 1.0f;
@@ -90,25 +95,25 @@ static std::vector<poly_vert_t> MakePlanePolygon(const Float normal[3], Float di
         up[0] = 1.0f;
     }
 
-    Float d = up[0] * normal[0] + up[1] * normal[1] + up[2] * normal[2];
+    Double d = up[0] * normal[0] + up[1] * normal[1] + up[2] * normal[2];
     up[0] -= d * normal[0];
     up[1] -= d * normal[1];
     up[2] -= d * normal[2];
 
-    Float len = sqrtf(up[0] * up[0] + up[1] * up[1] + up[2] * up[2]);
+    Double len = sqrt(up[0] * up[0] + up[1] * up[1] + up[2] * up[2]);
     up[0] /= len;
     up[1] /= len;
     up[2] /= len;
 
-    Float right[3];
+    Double right[3];
     right[0] = up[1] * normal[2] - up[2] * normal[1];
     right[1] = up[2] * normal[0] - up[0] * normal[2];
     right[2] = up[0] * normal[1] - up[1] * normal[0];
 
-    Float center[3] = { normal[0] * dist, normal[1] * dist, normal[2] * dist };
-    Float extent = 131072.0f;
+    Double center[3] = { normal[0] * dist, normal[1] * dist, normal[2] * dist };
+    Double extent = 131072.0;
 
-    std::vector<poly_vert_t> poly(4);
+    std::vector<dpoly_vert_t> poly(4);
     for (Int32 i = 0; i < 3; i++)
     {
         poly[0].pos[i] = center[i] - (right[i] * extent) + (up[i] * extent);
@@ -124,7 +129,7 @@ static std::vector<poly_vert_t> MakePlanePolygon(const Float normal[3], Float di
 // @brief
 //
 //=============================================
-static bool ClipPolygonByPlane(std::vector<poly_vert_t>& inOutVerts, const Float normal[3], Float dist)
+static bool ClipPolygonByPlane(std::vector<dpoly_vert_t>& inOutVerts, const Double normal[3], Double dist)
 {
     size_t count = inOutVerts.size();
     if (count < 3)
@@ -132,14 +137,14 @@ static bool ClipPolygonByPlane(std::vector<poly_vert_t>& inOutVerts, const Float
         return false;
     }
 
-    std::vector<Float> distances(count);
+    std::vector<Double> distances(count);
     std::vector<Int32> sides(count);
     Int32 frontCount = 0;
     Int32 backCount = 0;
 
     for (size_t i = 0; i < count; i++)
     {
-        Float d = (inOutVerts[i].pos[0] * normal[0] + inOutVerts[i].pos[1] * normal[1] + inOutVerts[i].pos[2] * normal[2]) - dist;
+        Double d = (inOutVerts[i].pos[0] * normal[0] + inOutVerts[i].pos[1] * normal[1] + inOutVerts[i].pos[2] * normal[2]) - dist;
         distances[i] = d;
 
         if (d > EPSILON_PLANE)
@@ -169,7 +174,7 @@ static bool ClipPolygonByPlane(std::vector<poly_vert_t>& inOutVerts, const Float
         return true;
     }
 
-    std::vector<poly_vert_t> output;
+    std::vector<dpoly_vert_t> output;
 
     for (size_t i = 0; i < count; i++)
     {
@@ -182,8 +187,8 @@ static bool ClipPolygonByPlane(std::vector<poly_vert_t>& inOutVerts, const Float
 
         if ((sides[i] == 0 && sides[next] == 1) || (sides[i] == 1 && sides[next] == 0))
         {
-            Float frac = distances[i] / (distances[i] - distances[next]);
-            poly_vert_t mid;
+            Double frac = distances[i] / (distances[i] - distances[next]);
+            dpoly_vert_t mid;
             for (Int32 k = 0; k < 3; k++)
             {
                 mid.pos[k] = inOutVerts[i].pos[k] + frac * (inOutVerts[next].pos[k] - inOutVerts[i].pos[k]);
@@ -297,8 +302,8 @@ bool BuildBrushPolygons(const map_brush_t& inBrush, poly_brush_t& outPoly, const
 
     struct brush_plane_t
     {
-        Float normal[3];
-        Float dist;
+        Double normal[3];
+        Double dist;
     };
 
     std::vector<brush_plane_t> planes(numSides);
@@ -312,7 +317,7 @@ bool BuildBrushPolygons(const map_brush_t& inBrush, poly_brush_t& outPoly, const
 
     for (size_t i = 0; i < numSides; i++)
     {
-        std::vector<poly_vert_t> polygon = MakePlanePolygon(planes[i].normal, planes[i].dist);
+        std::vector<dpoly_vert_t> polygon = MakePlanePolygon(planes[i].normal, planes[i].dist);
 
         for (size_t j = 0; j < numSides; j++)
         {
@@ -321,8 +326,8 @@ bool BuildBrushPolygons(const map_brush_t& inBrush, poly_brush_t& outPoly, const
                 continue;
             }
 
-            Float clipNormal[3] = { -planes[j].normal[0], -planes[j].normal[1], -planes[j].normal[2] };
-            Float clipDist = -planes[j].dist;
+            Double clipNormal[3] = { -planes[j].normal[0], -planes[j].normal[1], -planes[j].normal[2] };
+            Double clipDist = -planes[j].dist;
 
             if (!ClipPolygonByPlane(polygon, clipNormal, clipDist))
             {
@@ -336,10 +341,10 @@ bool BuildBrushPolygons(const map_brush_t& inBrush, poly_brush_t& outPoly, const
         }
 
         poly_face_t face;
-        face.normal[0] = planes[i].normal[0];
-        face.normal[1] = planes[i].normal[1];
-        face.normal[2] = planes[i].normal[2];
-        face.dist = planes[i].dist;
+        face.normal[0] = (Float)planes[i].normal[0];
+        face.normal[1] = (Float)planes[i].normal[1];
+        face.normal[2] = (Float)planes[i].normal[2];
+        face.dist = (Float)planes[i].dist;
         face.face_id = inBrush.sides[i].face_id;
         face.lightmapscale = (inBrush.sides[i].lightmapscale > 0.0f) ? inBrush.sides[i].lightmapscale : 16.0f;
 
@@ -387,9 +392,15 @@ bool BuildBrushPolygons(const map_brush_t& inBrush, poly_brush_t& outPoly, const
         }
 
         face.texinfoIndex = g_BSP.InsertTexinfo(vecs, textureIdx, flags);
-        face.verts = polygon;
+        face.verts.resize(polygon.size());
+        for (size_t k = 0; k < polygon.size(); k++)
+        {
+            face.verts[k].pos[0] = (Float)polygon[k].pos[0];
+            face.verts[k].pos[1] = (Float)polygon[k].pos[1];
+            face.verts[k].pos[2] = (Float)polygon[k].pos[2];
+        }
 
-        for (const auto& v : polygon)
+        for (const auto& v : face.verts)
         {
             for (Int32 k = 0; k < 3; k++)
             {

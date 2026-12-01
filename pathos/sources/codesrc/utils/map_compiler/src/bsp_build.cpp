@@ -136,17 +136,30 @@ Int32 CBSPBuilder::InsertPlane(const Float normal[3], Float distance, Int32 axis
 //=============================================
 Int32 CBSPBuilder::InsertVertex(const Float position[3])
 {
-    Int64 qx = (Int64)roundf(position[0] * 200.0f);
-    Int64 qy = (Int64)roundf(position[1] * 200.0f);
-    Int64 qz = (Int64)roundf(position[2] * 200.0f);
-    Int64 key = (qx * 73856093) ^ (qy * 19349663) ^ (qz * 83492791);
+    Int64 cx = (Int64)floorf(position[0] * 4.0f);
+    Int64 cy = (Int64)floorf(position[1] * 4.0f);
+    Int64 cz = (Int64)floorf(position[2] * 4.0f);
 
-    auto it = m_vertexMap.find(key);
-    if (it != m_vertexMap.end())
-    {
-        return it->second;
-    }
+    for (Int64 dx = -1; dx <= 1; dx++)
+        for (Int64 dy = -1; dy <= 1; dy++)
+            for (Int64 dz = -1; dz <= 1; dz++)
+            {
+                Int64 key = ((cx + dx) * 73856093) ^ ((cy + dy) * 19349663) ^ ((cz + dz) * 83492791);
+                auto it = m_vertexMap.find(key);
+                if (it == m_vertexMap.end()) 
+                    continue;
 
+                for (Int32 idx : it->second)
+                {
+                    const auto& v = m_vertexes[idx];
+                    if (fabsf(v.origin[0] - position[0]) < 0.1f &&
+                        fabsf(v.origin[1] - position[1]) < 0.1f &&
+                        fabsf(v.origin[2] - position[2]) < 0.1f)
+                        return idx;
+                }
+            }
+
+    Int64 key = (cx * 73856093) ^ (cy * 19349663) ^ (cz * 83492791);
     dmbspv1vertex_t vert;
     vert.origin[0] = position[0];
     vert.origin[1] = position[1];
@@ -154,7 +167,7 @@ Int32 CBSPBuilder::InsertVertex(const Float position[3])
 
     Int32 newIndex = (Int32)m_vertexes.size();
     m_vertexes.push_back(vert);
-    m_vertexMap[key] = newIndex;
+    m_vertexMap[key].push_back(newIndex);
     return newIndex;
 }
 

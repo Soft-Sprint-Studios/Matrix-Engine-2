@@ -68,6 +68,7 @@ public:
 
     bool ExportFile(const Char* filename);
     bool ExportALD(const Char* filename, aldlumptype_t lumpType);
+    void DumpDebugText(const Char* filename) const;
 
     size_t GetFaceCount() const;
     size_t GetModelCount() const;
@@ -132,7 +133,7 @@ private:
     std::vector<dmbspv1dispvert_t> m_dispVerts;
     std::vector<Int32> m_dispFaceMap;
     std::vector<std::pair<Int32, Int32>> m_faceIdToBspIndex;
-    std::unordered_map<Int64, Int32> m_vertexMap;
+    std::unordered_map<Int64, std::vector<Int32>> m_vertexMap;
     std::unordered_map<Uint64, Int32> m_edgeMap;
 };
 

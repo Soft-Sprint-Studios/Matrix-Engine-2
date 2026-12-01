@@ -321,7 +321,7 @@ void CBulletPhysics::Frame( double frametime )
 	{
 		edict_t* pedict = gEdicts.GetEdict(i);
 
-		if (pedict->free || pedict->state.solid == SOLID_NOT)
+		if (pedict->free || pedict->state.solid == SOLID_NOT || pedict->state.solid == SOLID_TRIGGER || (pedict->state.flags & FL_POINTHULL_ONLY))
 		{
 			RemoveBody(i);
 			continue;

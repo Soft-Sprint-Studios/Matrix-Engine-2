@@ -141,13 +141,22 @@ static Int32 FindBestSplitPlane(const std::vector<bsp_build_face_t>& faces)
 //=============================================
 static Int32 EmitFaceToBSP(const bsp_build_face_t& face, Int32 nodePlaneIndex)
 {
-    size_t vertCount = face.verts.size();
-    std::vector<Uint32> vertIndices(vertCount);
-
-    for (size_t v = 0; v < vertCount; v++)
+    std::vector<Uint32> vertIndices;
+    vertIndices.reserve(face.verts.size());
+    for (const auto& vert : face.verts)
     {
-        vertIndices[v] = (Uint32)g_BSP.InsertVertex(face.verts[v].pos);
+        Uint32 idx = (Uint32)g_BSP.InsertVertex(vert.pos);
+        if (vertIndices.empty() || vertIndices.back() != idx)
+            vertIndices.push_back(idx);
     }
+
+    if (vertIndices.size() > 1 && vertIndices.front() == vertIndices.back())
+        vertIndices.pop_back();
+
+    if (vertIndices.size() < 3)
+        return -1;
+
+    size_t vertCount = vertIndices.size();
 
     Int32 firstSurfEdge = (Int32)g_BSP.GetSurfEdgeCount();
     for (size_t v = 0; v < vertCount; v++)
@@ -275,13 +284,13 @@ static Int32 PartitionAndEmitTree(std::vector<bsp_build_face_t>& faces, const st
     }
 
     Uint32 firstFace = (Uint32)g_BSP.GetFaceCount();
-    Uint32 numFaces = (Uint32)coplanarFaces.size();
-
     for (const auto& cf : coplanarFaces)
     {
         Int32 newFaceIdx = EmitFaceToBSP(cf, splitPlane);
-        modelEmittedFaces.push_back(newFaceIdx);
+        if (newFaceIdx >= 0)
+            modelEmittedFaces.push_back(newFaceIdx);
     }
+    Uint32 numFaces = (Uint32)g_BSP.GetFaceCount() - firstFace;
 
     Int32 nodeMins[3] = { 999999, 999999, 999999 };
     Int32 nodeMaxs[3] = { -999999, -999999, -999999 };
