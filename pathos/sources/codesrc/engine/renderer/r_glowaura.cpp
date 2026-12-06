@@ -193,9 +193,6 @@ void CGlowAura::GetEntities( void )
 {
 	m_iNumEntities = 0;
 
-	// Highlight depends on setting
-	Int32 highlightStyle = g_pCvarHighlightStyle->GetValue();
-
 	for(Uint32 i = 0; i < rns.objects.numvisents; i++)
 	{
 		cl_entity_t* pentity = rns.objects.pvisents[i];
@@ -209,8 +206,8 @@ void CGlowAura::GetEntities( void )
 		if(pentity->pmodel->type != MOD_VBM)
 			continue;
 
-		Int32 realrenderfx = R_GetRealRenderFx(pentity, highlightStyle, false);
-		if(realrenderfx != RenderFx_GlowAura)
+		if(pentity->curstate.renderfx != RenderFx_GlowAura 
+			&& pentity->curstate.renderfx != RenderFx_Diary)
 			continue;
 
 		if((pentity->curstate.origin - rns.view.v_origin).Length() < AURA_RADIUS)

@@ -114,8 +114,6 @@ CCVar* g_pCvarFPSGraph = nullptr;
 CCVar* g_pCvarLightmapPadding = nullptr;
 CCVar* g_pCvarBicubicLightmaps = nullptr;
 CCVar* g_pCvarDrawMinsMaxs = nullptr;
-CCVar* g_pCvarHighlightStyle = nullptr;
-CCVar* g_pCvarHighlightShellOffset = nullptr;
 CCVar* g_pCvarViewmodelShadows = nullptr;
 
 // Array of random colors
@@ -227,8 +225,6 @@ bool R_Init( void )
 	g_pCvarLightmapPadding = gConsole.CreateCVar( CVAR_FLOAT, (FL_CV_CLIENT|FL_CV_SAVE), "r_lightmap_padding", "2", "Controls padding of lightmap data to avoid edge aliasing.", R_LightmapPaddingCvarCallBack);
 	g_pCvarBicubicLightmaps = gConsole.CreateCVar(CVAR_FLOAT, (FL_CV_CLIENT | FL_CV_SAVE), "r_lightmap_bicubic", "1", "Toggle bicubic lightmap filtering.");
 	g_pCvarDrawMinsMaxs = gConsole.CreateCVar( CVAR_FLOAT, FL_CV_CLIENT, "r_drawminsmaxs", "0", "Toggle rendering of entity abs mins/maxs." );
-	g_pCvarHighlightStyle = gConsole.CreateCVar( CVAR_FLOAT, (FL_CV_CLIENT|FL_CV_SAVE), "r_highlight_style", "1", "Choose highlight style for items, weapons, ammo and key objects.", R_HighlightStyleCvarCallback );
-	g_pCvarHighlightShellOffset = gConsole.CreateCVar( CVAR_FLOAT, (FL_CV_CLIENT|FL_CV_SAVE), "r_highlight_shell_offset", "0", "Expand glow shells of highlight objects by this amount." );
 	g_pCvarViewmodelShadows = gConsole.CreateCVar( CVAR_FLOAT, (FL_CV_CLIENT|FL_CV_SAVE), "r_viewmodel_shadows", "1", "Toggle rendering of view model shadows." );
 	g_pCvarFPSGraph = gConsole.CreateCVar( CVAR_FLOAT, FL_CV_CLIENT, "r_fpsgraph", "0", "Show render FPS timegraph." );
 
@@ -3700,19 +3696,6 @@ void R_LightmapPaddingCvarCallBack( CCVar* pCVar )
 	}
 }
 
-//=============================================
-//
-//=============================================
-void R_HighlightStyleCvarCallback( CCVar* pCVar )
-{
-	Int32 styleValue = pCVar->GetValue();
-	if(styleValue < 0 || styleValue >= NB_HIGHLIGHT_STYLES)
-	{
-		Con_Printf("Invalid setting %d for cvar '%s'.\n", styleValue, pCVar->GetName());
-		gConsole.CVarSetFloatValue(pCVar->GetName(), HIGHLIGHT_STYLE_GLORAUWA);
-	}
-}
-
 //====================================
 //
 //====================================
@@ -3775,40 +3758,6 @@ void R_LoadSprite( cache_model_t* pmodel )
 
 	// Mark as loaded
 	pmodel->isloaded = true;
-}
-
-//====================================
-//
-//====================================
-Int32 R_GetRealRenderFx( cl_entity_t* pentity, Int32 highlightstyle, bool isvbmrenderer )
-{
-	switch(pentity->curstate.renderfx)
-	{
-	default:
-		{
-			return pentity->curstate.renderfx;
-		}
-		break;
-	case RenderFx_ObjectHighlight:
-		{
-			if(highlightstyle == HIGHLIGHT_STYLE_NONE)
-				return RenderFx_None;
-			else if(isvbmrenderer && highlightstyle == HIGHLIGHT_STYLE_COMBINED)
-				return RenderFx_GlowShell;
-			else if(highlightstyle == HIGHLIGHT_STYLE_GLORAUWA || highlightstyle == HIGHLIGHT_STYLE_COMBINED)
-				return RenderFx_GlowAura;
-			else
-				return RenderFx_GlowShell;
-		}
-		break;
-	case RenderFx_Diary:
-		{
-			if(isvbmrenderer && (highlightstyle == HIGHLIGHT_STYLE_GLOWSHELL || highlightstyle == HIGHLIGHT_STYLE_COMBINED))
-				return RenderFx_GlowShell;
-			else
-				return RenderFx_GlowAura;
-		}
-	}
 }
 
 //====================================

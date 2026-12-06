@@ -412,7 +412,7 @@ bool CCommandManager::ExecuteCommand( const Char* pstrCommand, bool isServerCall
 			else if((pcmd->flags & CMD_FL_CHEAT) && !svs.dllfuncs.pfnAreCheatsEnabled())
 			{
 				sv_client_t* pinvoker = &svs.clients[m_invokerPlayerIndex];
-				SV_ClientPrintf(pinvoker->pedict, "Cheats nto enabled.\n", pcmd->name.c_str());
+				SV_ClientPrintf(pinvoker->pedict, "Cheats not enabled.\n", pcmd->name.c_str());
 				return true;
 			}
 		}

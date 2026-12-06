@@ -76,7 +76,7 @@ bool CItemMotorBike::Spawn( void )
 	m_pState->solid = SOLID_SLIDEBOX;
 	m_pState->movetype = MOVETYPE_TOSS;
 
-	m_pState->renderfx = RenderFx_ObjectHighlight;
+	m_pState->renderfx = RenderFx_GlowAura;
 	m_pState->rendercolor = WEAPON_GLOW_COLOR;
 
 	SetUse(&CItemMotorBike::UseBike);
@@ -184,7 +184,7 @@ void CItemMotorBike::PlayerLeave( void )
 	gd_engfuncs.pfnSetOrigin(m_pEdict, m_pPlayer->GetOrigin()+Vector(0, 0, VEC_HULL_MIN[2]), false);
 
 	// set glow
-	m_pState->renderfx = RenderFx_ObjectHighlight;
+	m_pState->renderfx = RenderFx_GlowAura;
 
 	SetUse( &CItemMotorBike::UseBike );
 }
