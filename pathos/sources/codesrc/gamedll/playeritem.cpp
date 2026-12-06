@@ -68,7 +68,7 @@ bool CPlayerItem::Spawn( void )
 	gd_engfuncs.pfnSetMinsMaxs(m_pEdict, ITEM_HULL_MIN, ITEM_HULL_MAX);
 
 	// Set glow and color of glow
-	m_pState->renderfx = RenderFx_GlowAura;
+	m_pState->renderfx = RenderFx_ObjectHighlight;
 	m_pState->rendercolor = WEAPON_GLOW_COLOR;
 
 	// Set body

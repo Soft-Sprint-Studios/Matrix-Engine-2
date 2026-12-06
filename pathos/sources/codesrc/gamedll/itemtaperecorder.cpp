@@ -161,7 +161,7 @@ bool CItemTapeRecorder::Spawn( void )
 
 	m_pState->solid = SOLID_TRIGGER;
 	m_pState->movetype = MOVETYPE_NONE;
-	m_pState->renderfx = RenderFx_GlowAura;
+	m_pState->renderfx = RenderFx_ObjectHighlight;
 
 	if(HasSpawnFlag(SF_START_INVISIBLE))
 		m_pState->effects |= EF_NODRAW;

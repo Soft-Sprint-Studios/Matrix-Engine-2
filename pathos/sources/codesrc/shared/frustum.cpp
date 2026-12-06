@@ -21,7 +21,8 @@ All Rights Reserved.
 CFrustum::CFrustum( void ):
 	m_farClipDistance(0),
 	m_useCullBox(false),
-	m_useExtraCullBox(false)
+	m_useExtraCullBox(false),
+	m_useCullPlane(false)
 {
 }
 
@@ -137,6 +138,12 @@ bool CFrustum::CullBBox( const Vector& mins, const Vector& maxs ) const
 			return true;
 	}
 
+	if(m_useCullPlane)
+	{
+		if(CheckCullPlane(mins, maxs))
+			return true;
+	}
+
 	for(Uint32 i = 0; i < NUM_FRUSTUM_PLANES; i++)
 	{
 		if(Math::BoxOnPlaneSide(mins, maxs, &m_frustumPlanes[i]) == BP_SIDE_BACK)
@@ -195,4 +202,31 @@ bool CFrustum::CheckExtraCullBox( const Vector& mins, const Vector& maxs ) const
 	}
 
 	return false;
+}
+
+//=============================================
+// @brief
+//
+//=============================================
+void CFrustum::SetCullPlane( const Vector& planenormal, Float planedist, Int32 signbits, Int32 type )
+{
+	m_cullPlane.normal = planenormal;
+	m_cullPlane.dist = planedist;
+	m_cullPlane.signbits = signbits;
+	m_cullPlane.type = type;
+
+	m_useCullPlane = true;
+}
+
+//=============================================
+// @brief
+//
+//=============================================
+bool CFrustum::CheckCullPlane( const Vector& mins, const Vector& maxs ) const
+{
+	Uint32 side = Math::BoxOnPlaneSide(mins, maxs, &m_cullPlane);
+	if(side == BP_SIDE_BACK)
+		return true;
+	else
+		return false;
 }

@@ -731,9 +731,11 @@ bool ShootTrace( const Vector& gunPosition, const Vector& endPos, const Vector& 
 					break;
 			}
 
-			if(i == numImpactPositions && numImpactPositions < IMPACT_POSITION_MAX)
+			if(i == numImpactPositions)
 			{
 				pImpactPositions[numImpactPositions] = tr.endpos;
+				numImpactPositions++;
+
 				playSound = true;
 			}
 			else

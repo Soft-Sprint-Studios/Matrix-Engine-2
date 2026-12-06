@@ -63,7 +63,7 @@ private:
 	// Updates bounds of a BVH node
 	void UpdateBVHNodeBounds( brushbvhnode_t* pnode );
 	// Subdivides a BVH node
-	void SubdivideBVHNode( brushbvhnode_t* pnode );
+	void SubdivideBVHNode( brushbvhnode_t* pnode, Uint32 depth );
 
 private:
 	// Add triangle to the list

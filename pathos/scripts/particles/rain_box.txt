@@ -10,7 +10,7 @@ $particlescript
 	$max_particles -1
 	$particle_frequency 16.000000
 	$particle_frequency_variation 8
-	
+	$flags weather_effect
 	$collision create_system
 	$collision_flags collide_water
 	$gravity 0.300000

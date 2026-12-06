@@ -1,5 +1,6 @@
 $particlescript
 {
+	$flags weather_effect
 	$shape point
 	$fade_out_delay 1.000000
 	$lifetime 2.000000

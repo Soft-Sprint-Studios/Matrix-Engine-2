@@ -13,6 +13,8 @@ All Rights Reserved.
 #include "collision_shared.h"
 #include "brushmodel_shared.h"
 
+// Max depth for the BVH
+static const Uint32 MAX_BVH_DEPTH = 6;
 
 //=============================================
 // @brief Default constructor
@@ -53,7 +55,7 @@ void CLeafBrushBVH::Init( mleaf_t* pleaf )
 	m_pBVHNodesArray.push_back(prootnode);
 
 	UpdateBVHNodeBounds(prootnode);
-	SubdivideBVHNode(prootnode);
+	SubdivideBVHNode(prootnode, 0);
 }
 
 //=============================================
@@ -108,8 +110,15 @@ void CLeafBrushBVH::UpdateBVHNodeBounds( brushbvhnode_t* pnode )
 // @brief Subdivides a BVH node
 //
 //===============================================
-void CLeafBrushBVH::SubdivideBVHNode( brushbvhnode_t* pnode )
+void CLeafBrushBVH::SubdivideBVHNode( brushbvhnode_t* pnode, Uint32 depth )
 {
+	if(depth == MAX_BVH_DEPTH)
+	{
+		// Stop subdividing if we hit the max depth
+		pnode->isleaf = true;
+		return;
+	}
+
 	// Find our longest axis
 	Vector extents = (pnode->maxs - pnode->mins);
 	
@@ -170,8 +179,8 @@ void CLeafBrushBVH::SubdivideBVHNode( brushbvhnode_t* pnode )
 	pnode->isleaf = false;
 
 	// Recurse further down the children
-	SubdivideBVHNode(pLeftChild);
-	SubdivideBVHNode(pRightChild);
+	SubdivideBVHNode(pLeftChild, ++depth);
+	SubdivideBVHNode(pRightChild, ++depth);
 }
 
 //=============================================

@@ -531,7 +531,6 @@ void TR_ClipBoxToBrush( const Vector& p1, const Vector& p2, const Vector& mins, 
 			planedist = -planedist;
 		}
 
-		// TODO: Fix this as Q2 suggested
 		Vector offset;
 		for(Uint32 j = 0; j < 3; j++)
 		{
@@ -541,12 +540,22 @@ void TR_ClipBoxToBrush( const Vector& p1, const Vector& p2, const Vector& mins, 
 				offset[j] = mins[j];
 		}
 
-		Float distance = Math::DotProduct(offset, planenormal);
-		distance = planedist - distance;
+		Float dist1, dist2;
+		if(pplane->type < 3)
+		{
+			Float sign = sgn(planenormal[pplane->type]);
+			Float distance = offset[pplane->type] * sign;
+			distance = planedist - distance;
 
-		// Get distance to start point and check if it's in front of the plane
-		Float dist1 = Math::DotProduct(p1, planenormal) - distance;
-		Float dist2 = Math::DotProduct(p2, planenormal) - distance;
+			dist1 = p1[pplane->type] * sign - distance;
+			dist2 = p2[pplane->type] * sign - distance;
+		}
+		else
+		{
+			Float distance = planedist - Math::DotProduct(offset, planenormal);
+			dist1 = Math::DotProduct(planenormal, p1) - distance;
+			dist2 = Math::DotProduct(planenormal, p2) - distance;
+		}
 
 		if(dist1 > 0)
 		{
@@ -654,21 +663,32 @@ void TR_ClipPointToBrush( const Vector& p1, const Vector& p2, trace_t& tr, const
 			continue;
 
 		const plane_t* pplane = pside->pplane;
-		Vector planenormal = pplane->normal;
 		Float planedist = pplane->dist;
 		if(pside->planeback)
-		{
-			Math::VectorScale(planenormal, -1, planenormal);
 			planedist = -planedist;
+
+		Float dist1, dist2;
+		if(pplane->type < 3)
+		{
+			Float sign = sgn(pplane->normal[pplane->type]) * (pside->planeback ? -1 : 1);
+			dist1 = p1[pplane->type] * sign - planedist;
+			dist2 = p2[pplane->type] * sign - planedist;
+		}
+		else
+		{
+			Vector planenormal = pplane->normal;
+			if(pside->planeback)
+				Math::VectorScale(planenormal, -1, planenormal);
+
+			dist1 = Math::DotProduct(planenormal, p1) - planedist;
+			dist2 = Math::DotProduct(planenormal, p2) - planedist;
 		}
 
 		// Get distance to start point and check if it's in front of the plane
-		Float dist1 = Math::DotProduct(p1, planenormal) - planedist;
 		if(dist1 > 0)
 			startout = true;
 
 		// Get distance to end point and check if it's in front of the plane
-		Float dist2 = Math::DotProduct(p2, planenormal) - planedist;
 		if(dist2 > 0)
 			getout = true;
 
@@ -770,7 +790,6 @@ bool TR_TestBoxInBrush( const Vector& position, const Vector& mins, const Vector
 			planedist = -planedist;
 		}
 
-		// TODO: Fix this as Q2 suggested
 		Vector offset;
 		for(Uint32 j = 0; j < 3; j++)
 		{
@@ -780,11 +799,20 @@ bool TR_TestBoxInBrush( const Vector& position, const Vector& mins, const Vector
 				offset[j] = mins[j];
 		}
 
-		Float distance = Math::DotProduct(offset, planenormal);
-		distance = planedist - distance;
+		Float dist;
+		if(pplane->type < 3)
+		{
+			Float sign = sgn(planenormal[pplane->type]);
+			Float distance = offset[pplane->type] * sign;
+			dist = position[pplane->type] * sign - (planedist - distance);
+		}
+		else
+		{
+			Float distance = Math::DotProduct(offset, planenormal);
+			dist = Math::DotProduct(planenormal, position) - (planedist - distance);
+		}
 
-		Float dist1 = Math::DotProduct(position, planenormal) - distance;
-		if(dist1 > 0)
+		if(dist > 0)
 			return false;
 	}
 
@@ -807,16 +835,26 @@ bool TR_TestPointInBrush( const Vector& position, const brushmodel_t* pbrushmode
 			continue;
 
 		const plane_t* pplane = pside->pplane;
-		Vector planenormal = pplane->normal;
 		Float planedist = pplane->dist;
 		if(pside->planeback)
-		{
-			Math::VectorScale(planenormal, -1, planenormal);
 			planedist = -planedist;
+
+		Float dist;
+		if(pplane->type < 3)
+		{
+			Float sign = sgn(pplane->normal[pplane->type]) * (pside->planeback ? -1 : 1);
+			dist = position[pplane->type] * sign - planedist;
+		}
+		else
+		{
+			Vector planenormal = pplane->normal;
+			if(pside->planeback)
+				Math::VectorScale(planenormal, -1, planenormal);
+
+			dist = Math::DotProduct(planenormal, position) - planedist;
 		}
 
-		Float dist1 = Math::DotProduct(position, planenormal) - planedist;
-		if(dist1 > 0)
+		if(dist > 0)
 			return false;
 	}
 
@@ -1010,7 +1048,7 @@ void TR_TestPointInLeaf( const Vector& position, trace_t& tr, const brushmodel_t
 //=============================================
 //
 //=============================================
-void TR_RecursiveHullCheck_BrushBox( mnode_t* pnode, Double p1f, Double p2f, const Vector& p1, const Vector& p2, const Vector& start, const Vector& end, const Vector& mins, const Vector& maxs, const Vector& traceextents, const brushmodel_t* pbrushmodel, Int32 brushtypebits, trace_t& trace, CArray<const mleaf_t*>& listarray, Uint32& listsize )
+void TR_RecursiveHullCheck_BrushBox( mnode_t* pnode, Double p1f, Double p2f, const Vector& p1, const Vector& p2, const Vector& start, const Vector& end, const Vector& mins, const Vector& maxs, const Vector& traceextents, const brushmodel_t* pbrushmodel, Int32 brushtypebits, trace_t& trace, bool& onlySolidLeafs )
 {
 	// Check if we already hit something closer/smaller
 	if(trace.fraction <= p1f)
@@ -1019,95 +1057,100 @@ void TR_RecursiveHullCheck_BrushBox( mnode_t* pnode, Double p1f, Double p2f, con
 	// If node contents is negative, we hit a leaf
 	if(pnode->contents < 0)
 	{
-		if(listsize == listarray.size())
-			listarray.resize(listarray.size() + LEAF_ARRAY_ALLOC_SIZE);
+		// Only bother with non-solid leafs
+		if(pnode->contents != CONTENTS_SOLID)
+		{
+			// Make sure to mark that we hit a non-solid leaf
+			onlySolidLeafs = false;
 
-		const mleaf_t* pleaf = reinterpret_cast<const mleaf_t*>(pnode);
-		listarray[listsize] = pleaf;
-		listsize++;
-		return;
-	}
-
-	// Find the points' distances to the plane, and the
-	// offset for the size of the box
-	const plane_t* pplane = pnode->pplane;
-
-	Double offset;
-	Double t1, t2;
-
-	if(pplane->type < 3)
-	{
-		t1 = p1[pplane->type] - pplane->dist;
-		t2 = p2[pplane->type] - pplane->dist;
-		offset = traceextents[pplane->type];
+			// Perform trace against the leaf's brushes
+			const mleaf_t* pleaf = reinterpret_cast<const mleaf_t*>(pnode);
+			TR_TraceBoxToLeaf(start, end, mins, maxs, trace, pbrushmodel, pleaf, brushtypebits);
+		}
 	}
 	else
 	{
-		t1 = Math::DotProduct(pplane->normal, p1) - pplane->dist;
-		t2 = Math::DotProduct(pplane->normal, p2) - pplane->dist;
-		offset = SDL_fabs(traceextents[0] * pplane->normal[0]) + SDL_fabs(traceextents[1] * pplane->normal[1]) + SDL_fabs(traceextents[2] * pplane->normal[2]);
+		// Find the points' distances to the plane, and the
+		// offset for the size of the box
+		const plane_t* pplane = pnode->pplane;
+
+		Double offset;
+		Double t1, t2;
+
+		if(pplane->type < 3)
+		{
+			t1 = p1[pplane->type] - pplane->dist;
+			t2 = p2[pplane->type] - pplane->dist;
+			offset = traceextents[pplane->type];
+		}
+		else
+		{
+			t1 = Math::DotProduct(pplane->normal, p1) - pplane->dist;
+			t2 = Math::DotProduct(pplane->normal, p2) - pplane->dist;
+			offset = SDL_fabs(traceextents[0] * pplane->normal[0]) + SDL_fabs(traceextents[1] * pplane->normal[1]) + SDL_fabs(traceextents[2] * pplane->normal[2]);
+		}
+
+		// See which sides we need to consider
+		if(t1 > offset && t2 > offset)
+		{
+			TR_RecursiveHullCheck_BrushBox(pnode->pchildren[0], p1f, p2f, p1, p2, start, end, mins, maxs, traceextents, pbrushmodel, brushtypebits, trace, onlySolidLeafs);
+			return;
+		}
+		else if(t1 < -offset && t2 < -offset)
+		{
+			TR_RecursiveHullCheck_BrushBox(pnode->pchildren[1], p1f, p2f, p1, p2, start, end, mins, maxs, traceextents, pbrushmodel, brushtypebits, trace, onlySolidLeafs);
+			return;
+		}
+
+		Int32 side;
+		Double frac1, frac2;
+		if(t1 < t2)
+		{
+			Double idist = 1.0f/(t1-t2);
+			side = 1;
+
+			frac1 = (t1 - offset - DIST_EPSILON)*idist;
+			frac2 = (t1 + offset + DIST_EPSILON)*idist;
+		}
+		else if(t1 > t2)
+		{
+			Double idist = 1.0f/(t1-t2);
+			side = 0;
+			frac1 = (t1 + offset + DIST_EPSILON)*idist;
+			frac2 = (t1 - offset - DIST_EPSILON)*idist;
+		}
+		else
+		{
+			side = 0;
+			frac1 = 1;
+			frac2 = 0;
+		}
+
+		// Move up the node
+		frac1 = CLAMP(frac1, 0, 1);
+
+		Vector mid;
+		Double midf = p1f + (p2f - p1f)*frac1;
+		for (Uint32 i = 0; i < 3; i++)
+			mid[i] = p1[i] + frac1*(p2[i] - p1[i]);
+
+		TR_RecursiveHullCheck_BrushBox(pnode->pchildren[side], p1f, midf, p1, mid, start, end, mins, maxs, traceextents, pbrushmodel, brushtypebits, trace, onlySolidLeafs);
+
+		// Go past the node
+		frac2 = CLAMP(frac2, 0, 1);
+
+		midf = p1f + (p2f - p1f)*frac2;
+		for (Uint32 i = 0; i < 3; i++)
+			mid[i] = p1[i] + frac2*(p2[i] - p1[i]);
+
+		TR_RecursiveHullCheck_BrushBox(pnode->pchildren[side^1], midf, p2f, mid, p2, start, end, mins, maxs, traceextents, pbrushmodel, brushtypebits, trace, onlySolidLeafs);
 	}
-
-	// See which sides we need to consider
-	if(t1 > offset && t2 > offset)
-	{
-		TR_RecursiveHullCheck_BrushBox(pnode->pchildren[0], p1f, p2f, p1, p2, start, end, mins, maxs, traceextents, pbrushmodel, brushtypebits, trace, listarray, listsize);
-		return;
-	}
-	else if(t1 < -offset && t2 < -offset)
-	{
-		TR_RecursiveHullCheck_BrushBox(pnode->pchildren[1], p1f, p2f, p1, p2, start, end, mins, maxs, traceextents, pbrushmodel, brushtypebits, trace, listarray, listsize);
-		return;
-	}
-
-	Int32 side;
-	Double frac1, frac2;
-	if(t1 < t2)
-	{
-		Double idist = 1.0f/(t1-t2);
-		side = 1;
-
-		frac1 = (t1 - offset - DIST_EPSILON)*idist;
-		frac2 = (t1 + offset + DIST_EPSILON)*idist;
-	}
-	else if(t1 > t2)
-	{
-		Double idist = 1.0f/(t1-t2);
-		side = 0;
-		frac1 = (t1 + offset + DIST_EPSILON)*idist;
-		frac2 = (t1 - offset - DIST_EPSILON)*idist;
-	}
-	else
-	{
-		side = 0;
-		frac1 = 1;
-		frac2 = 0;
-	}
-
-	// Move up the node
-	frac1 = CLAMP(frac1, 0, 1);
-
-	Vector mid;
-	Double midf = p1f + (p2f - p1f)*frac1;
-	for (Uint32 i = 0; i < 3; i++)
-		mid[i] = p1[i] + frac1*(p2[i] - p1[i]);
-
-	TR_RecursiveHullCheck_BrushBox(pnode->pchildren[side], p1f, midf, p1, mid, start, end, mins, maxs, traceextents, pbrushmodel, brushtypebits, trace, listarray, listsize);
-
-	// Go past the node
-	frac2 = CLAMP(frac2, 0, 1);
-
-	midf = p1f + (p2f - p1f)*frac2;
-	for (Uint32 i = 0; i < 3; i++)
-		mid[i] = p1[i] + frac2*(p2[i] - p1[i]);
-
-	TR_RecursiveHullCheck_BrushBox(pnode->pchildren[side^1], midf, p2f, mid, p2, start, end, mins, maxs, traceextents, pbrushmodel, brushtypebits, trace, listarray, listsize);
 }
 
 //=============================================
 //
 //=============================================
-void TR_RecursiveHullCheck_BrushPoint( mnode_t* pnode, Double p1f, Double p2f, const Vector& p1, const Vector& p2, const Vector& start, const Vector& end, const brushmodel_t* pbrushmodel, Int32 brushtypebits, trace_t& trace, CArray<const mleaf_t*>& listarray, Uint32& listsize )
+void TR_RecursiveHullCheck_BrushPoint( mnode_t* pnode, Double p1f, Double p2f, const Vector& p1, const Vector& p2, const Vector& start, const Vector& end, const brushmodel_t* pbrushmodel, Int32 brushtypebits, trace_t& trace, bool& onlySolidLeafs )
 {
 	// Check if we already hit something closer/smaller
 	if(trace.fraction <= p1f)
@@ -1116,85 +1159,90 @@ void TR_RecursiveHullCheck_BrushPoint( mnode_t* pnode, Double p1f, Double p2f, c
 	// If node contents is negative, we hit a leaf
 	if(pnode->contents < 0)
 	{
-		if(listsize == listarray.size())
-			listarray.resize(listarray.size() + LEAF_ARRAY_ALLOC_SIZE);
+		// Only bother with non-solid leafs
+		if(pnode->contents != CONTENTS_SOLID)
+		{
+			// Make sure to mark that we hit a non-solid leaf
+			onlySolidLeafs = false;
 
-		const mleaf_t* pleaf = reinterpret_cast<const mleaf_t*>(pnode);
-		listarray[listsize] = pleaf;
-		listsize++;
-		return;
-	}
-
-	// Find the points' distances to the plane, and the
-	// offset for the size of the box
-	const plane_t* pplane = pnode->pplane;
-
-	Double t1, t2;
-	if(pplane->type < 3)
-	{
-		t1 = p1[pplane->type] - pplane->dist;
-		t2 = p2[pplane->type] - pplane->dist;
+			// Perform trace against the leaf's brushes
+			const mleaf_t* pleaf = reinterpret_cast<const mleaf_t*>(pnode);
+			TR_TracePointToLeaf(start, end, trace, pbrushmodel, pleaf, brushtypebits);
+		}
 	}
 	else
 	{
-		t1 = Math::DotProduct(pplane->normal, p1) - pplane->dist;
-		t2 = Math::DotProduct(pplane->normal, p2) - pplane->dist;
+		// Find the points' distances to the plane, and the
+		// offset for the size of the box
+		const plane_t* pplane = pnode->pplane;
+
+		Double t1, t2;
+		if(pplane->type < 3)
+		{
+			t1 = p1[pplane->type] - pplane->dist;
+			t2 = p2[pplane->type] - pplane->dist;
+		}
+		else
+		{
+			t1 = Math::DotProduct(pplane->normal, p1) - pplane->dist;
+			t2 = Math::DotProduct(pplane->normal, p2) - pplane->dist;
+		}
+
+		// See which sides we need to consider
+		if(t1 > 0 && t2 > 0)
+		{
+			TR_RecursiveHullCheck_BrushPoint(pnode->pchildren[0], p1f, p2f, p1, p2, start, end, pbrushmodel, brushtypebits, trace, onlySolidLeafs);
+			return;
+		}
+		else if(t1 < 0 && t2 < 0)
+		{
+			TR_RecursiveHullCheck_BrushPoint(pnode->pchildren[1], p1f, p2f, p1, p2, start, end, pbrushmodel, brushtypebits, trace, onlySolidLeafs);
+			return;
+		}
+
+		Int32 side;
+		Double frac1, frac2;
+		if(t1 < t2)
+		{
+			Double idist = 1.0f/(t1-t2);
+			side = 1;
+
+			frac1 = (t1 - DIST_EPSILON)*idist;
+			frac2 = (t1 + DIST_EPSILON)*idist;
+		}
+		else if(t1 > t2)
+		{
+			Double idist = 1.0f/(t1-t2);
+			side = 0;
+			frac1 = (t1 + DIST_EPSILON)*idist;
+			frac2 = (t1 - DIST_EPSILON)*idist;
+		}
+		else
+		{
+			side = 0;
+			frac1 = 1;
+			frac2 = 0;
+		}
+
+		// Move up the node
+		frac1 = CLAMP(frac1, 0, 1);
+
+		Vector mid;
+		Double midf = p1f + (p2f - p1f)*frac1;
+		for (Uint32 i = 0; i < 3; i++)
+			mid[i] = p1[i] + frac1*(p2[i] - p1[i]);
+
+		TR_RecursiveHullCheck_BrushPoint(pnode->pchildren[side], p1f, midf, p1, mid, start, end, pbrushmodel, brushtypebits, trace, onlySolidLeafs);
+
+		// Go past the node
+		frac2 = CLAMP(frac2, 0, 1);
+
+		midf = p1f + (p2f - p1f)*frac2;
+		for (Uint32 i = 0; i < 3; i++)
+			mid[i] = p1[i] + frac2*(p2[i] - p1[i]);
+
+		TR_RecursiveHullCheck_BrushPoint(pnode->pchildren[side^1], midf, p2f, mid, p2, start, end, pbrushmodel, brushtypebits, trace, onlySolidLeafs);
 	}
-
-	// See which sides we need to consider
-	if(t1 > 0 && t2 > 0)
-	{
-		TR_RecursiveHullCheck_BrushPoint(pnode->pchildren[0], p1f, p2f, p1, p2, start, end, pbrushmodel, brushtypebits, trace, listarray, listsize);
-		return;
-	}
-	else if(t1 < 0 && t2 < 0)
-	{
-		TR_RecursiveHullCheck_BrushPoint(pnode->pchildren[1], p1f, p2f, p1, p2, start, end, pbrushmodel, brushtypebits, trace, listarray, listsize);
-		return;
-	}
-
-	Int32 side;
-	Double frac1, frac2;
-	if(t1 < t2)
-	{
-		Double idist = 1.0f/(t1-t2);
-		side = 1;
-
-		frac1 = (t1 - DIST_EPSILON)*idist;
-		frac2 = (t1 + DIST_EPSILON)*idist;
-	}
-	else if(t1 > t2)
-	{
-		Double idist = 1.0f/(t1-t2);
-		side = 0;
-		frac1 = (t1 + DIST_EPSILON)*idist;
-		frac2 = (t1 - DIST_EPSILON)*idist;
-	}
-	else
-	{
-		side = 0;
-		frac1 = 1;
-		frac2 = 0;
-	}
-
-	// Move up the node
-	frac1 = CLAMP(frac1, 0, 1);
-
-	Vector mid;
-	Double midf = p1f + (p2f - p1f)*frac1;
-	for (Uint32 i = 0; i < 3; i++)
-		mid[i] = p1[i] + frac1*(p2[i] - p1[i]);
-
-	TR_RecursiveHullCheck_BrushPoint(pnode->pchildren[side], p1f, midf, p1, mid, start, end, pbrushmodel, brushtypebits, trace, listarray, listsize);
-
-	// Go past the node
-	frac2 = CLAMP(frac2, 0, 1);
-
-	midf = p1f + (p2f - p1f)*frac2;
-	for (Uint32 i = 0; i < 3; i++)
-		mid[i] = p1[i] + frac2*(p2[i] - p1[i]);
-
-	TR_RecursiveHullCheck_BrushPoint(pnode->pchildren[side^1], midf, p2f, mid, p2, start, end, pbrushmodel, brushtypebits, trace, listarray, listsize);
 }
 
 //=============================================
@@ -1380,7 +1428,8 @@ void TR_BrushBoxTrace( const Vector& start, const Vector& end, const Vector& min
 {
 	// Initialize trace, in case of brush based
 	// collisions the opposite is true: We start
-	// in open, then ALLSOLID/STARTSOLID is set
+	// in open, then ALLSOLID/STARTSOLID is set if
+	// we're in a solid.
 	outtrace.fraction = 1.0;
 	outtrace.flags &= ~FL_TR_ALLSOLID;
 	outtrace.flags |= FL_TR_INOPEN;
@@ -1466,23 +1515,12 @@ void TR_BrushBoxTrace( const Vector& start, const Vector& end, const Vector& min
 	}
 	else
 	{
+		bool onlySolidLeafs = true;
 		Int32 headnode = pbrushmodel->headnodeindex;
 		if(ispointcheck)
-			TR_RecursiveHullCheck_BrushPoint(&pbrushmodel->pnodes[headnode], 0, 1, start, end, start, end, pbrushmodel, brushtypebits, outtrace, g_leafArray, g_numLeafs);
+			TR_RecursiveHullCheck_BrushPoint(&pbrushmodel->pnodes[headnode], 0, 1, start, end, start, end, pbrushmodel, brushtypebits, outtrace, onlySolidLeafs);
 		else
-			TR_RecursiveHullCheck_BrushBox(&pbrushmodel->pnodes[headnode], 0, 1, start, end, start, end, mins, maxs, extents, pbrushmodel, brushtypebits, outtrace, g_leafArray, g_numLeafs);
-
-		// Check if we are only touching solid leafs without brushes
-		bool onlySolidLeafs = true;
-		for(Uint32 i = 0; i < g_numLeafs; i++)
-		{
-			const mleaf_t* pleaf = g_leafArray[i];
-			if(pleaf->contents != CONTENTS_SOLID)
-			{
-				onlySolidLeafs = false;
-				break;
-			}
-		}
+			TR_RecursiveHullCheck_BrushBox(&pbrushmodel->pnodes[headnode], 0, 1, start, end, start, end, mins, maxs, extents, pbrushmodel, brushtypebits, outtrace, onlySolidLeafs);
 
 		if(onlySolidLeafs)
 		{
@@ -1490,27 +1528,23 @@ void TR_BrushBoxTrace( const Vector& start, const Vector& end, const Vector& min
 			outtrace.flags |= (FL_TR_STARTSOLID|FL_TR_ALLSOLID);
 			outtrace.flags &= ~FL_TR_INOPEN;
 			outtrace.fraction = 0;
+			outtrace.endpos = start;
+		}
+		else if(outtrace.fraction == 1.0)
+		{
+			// We made it all the way
+			outtrace.endpos = end;
+		}
+		else if(outtrace.fraction > 0)
+		{
+			// Made it part of the way
+			Math::VectorMA(start, outtrace.fraction, delta, outtrace.endpos);
 		}
 		else
 		{
-			// Do collision test as normal
-			for(Uint32 i = 0; i < g_numLeafs; i++)
-			{
-				const mleaf_t* pleaf = g_leafArray[i];
-
-				if(ispointcheck)
-					TR_TracePointToLeaf(start, end, outtrace, pbrushmodel, pleaf, brushtypebits);
-				else
-					TR_TraceBoxToLeaf(start, end, mins, maxs, outtrace, pbrushmodel, pleaf, brushtypebits);
-			}
-		}
-
-		if(outtrace.fraction == 1.0)
-			outtrace.endpos = end;
-		else if(outtrace.fraction > 0)
-			Math::VectorMA(start, outtrace.fraction, delta, outtrace.endpos);
-		else
+			// We never left the solid(brush)
 			outtrace.endpos = start;
+		}
 	}
 }
 

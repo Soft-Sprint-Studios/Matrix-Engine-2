@@ -368,11 +368,12 @@ bool CScriptedSequence::StartSequence( CBaseEntity* pNPC, const Char* pstrSequen
 	{
 		pNPC->SetFrame(0);
 		pNPC->ResetSequenceInfo();
+
+		for(Uint32 i = 0; i < pNPC->GetNbBlenders(); i++)
+			pNPC->SetBlending(i, 0);
+
 		m_lastSequence = npcSequence;
 	}
-
-	for(Uint32 i = 0; i < pNPC->GetNbBlenders(); i++)
-		pNPC->SetBlending(i, 0);
 
 	return true;
 }

@@ -374,6 +374,8 @@ void CCubemapManager::BuildCubemaps( void )
 		return;
 	}
 
+	Double beginTime = Sys_FloatTime();
+
 	if(!m_cubemapsArray.empty())
 		Cleanup(false);
 
@@ -407,6 +409,12 @@ void CCubemapManager::BuildCubemaps( void )
 	// Load them from the ent manager
 	BuildCubemapList(pEntities, numEntities);
 
+	if(m_cubemapsArray.empty())
+	{
+		Con_Printf("No cubemaps in level.\n");
+		return;
+	}
+
 	// Now build the list of renderable entities
 	Uint32 numRenderEntities = 0;
 	cl_entity_t *pRenderEntities = new cl_entity_t[MAX_RENDER_ENTITIES];
@@ -429,6 +437,9 @@ void CCubemapManager::BuildCubemaps( void )
 
 	// Save the cubemap data
 	SaveCubemapFile();
+
+	Double duration = Sys_FloatTime() - beginTime;
+	Con_Printf("Rendered %d cubemaps: %f seconds.\n", m_cubemapsArray.size(), duration);
 }
 
 //=============================================

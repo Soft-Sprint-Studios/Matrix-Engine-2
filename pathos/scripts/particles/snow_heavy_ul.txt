@@ -1,5 +1,6 @@
 $particlescript
 {
+	$flags weather_effect
 	$shape playerplane
 	$system_size 400.000000
 	$playerplane_max_height 350.000000

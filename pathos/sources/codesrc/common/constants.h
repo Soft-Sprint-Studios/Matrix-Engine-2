@@ -795,7 +795,7 @@ enum engine_renderfx_t
 	RenderFx_SkyEnt = 70,
 	RenderFx_SkyEntNC,
 	RenderFx_SkyEntScaled,
-	RenderFx_GlowAura = 101,
+	RenderFx_ObjectHighlight = 101,
 	RenderFx_MirrorOnly = 109,
 	RenderFx_SoundOrg,
 	RenderFx_Rotlight,
@@ -806,7 +806,8 @@ enum engine_renderfx_t
 	RenderFx_InPortalEntity,
 	RenderFx_ScaledModel,
 	RenderFx_InPortalScaledModel,
-	RenderFx_NoVISChecks
+	RenderFx_NoVISChecks,
+	RenderFx_GlowAura
 };
 
 // Break Model Defines

@@ -141,8 +141,7 @@ CNormalSmoothing::vertexnode_t* CNormalSmoothing::RecursiveAddVertex( vertexnode
 		{
 			vertex_t& vertex = pgroup->vertexes[i];
 
-			if(Math::VectorCompare(origin, vertex.origin)
-				&& Math::DotProduct(normal, vertex.normal) > m_normalBlend)
+			if(Math::VectorCompare(origin, vertex.origin) && Math::DotProduct(normal, vertex.normal) > m_normalBlend)
 				break;
 		}
 
