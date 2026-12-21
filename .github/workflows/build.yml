@@ -46,7 +46,7 @@ jobs:
 
   build-linux:
     name: Build - Linux x64 (Release)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout repository
@@ -79,33 +79,41 @@ jobs:
             vulkan-tools \
             libtbb-dev
 
-          sudo ln -s /usr/include/AL /usr/include/al
+          sudo ln -sf /usr/include/AL /usr/include/al
 
       - name: Configure CMake
         run: |
           cmake -S pathos/sources/codesrc -B pathos/sources/codesrc/build_linux_x64 \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_C_COMPILER=clang \
-            -DCMAKE_CXX_COMPILER=clang++
+            -DCMAKE_CXX_COMPILER=clang++ \
+            -DCMAKE_INSTALL_RPATH='$ORIGIN' \
+            -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON
 
       - name: Build with CMake
         run: |
           cmake --build pathos/sources/codesrc/build_linux_x64 --parallel $(nproc)
 
+      - name: Stage Linux Bundle
+        run: |
+          mkdir -p linux_dist/pathos/dlls
+          cp matrix-engine linux_dist/
+          cp pathos/dlls/client_x64.so linux_dist/pathos/dlls/
+          cp pathos/dlls/game_x64.so linux_dist/pathos/dlls/
+          find pathos/sources/codesrc/build_linux_x64 -name "libSDL3.so*" -exec cp -P {} linux_dist/ \;
+          find pathos/sources/codesrc/build_linux_x64 -name "libsentry.so*" -exec cp -P {} linux_dist/ \;
+
       - name: Upload Build Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: matrix-engine-linux-x64-Release
-          path: |
-            matrix-engine
-            pathos/dlls/client_x64.so
-            pathos/dlls/game_x64.so
+          path: linux_dist/
 
   create-release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     name: Create Release
     needs: [build-windows, build-linux]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
 
