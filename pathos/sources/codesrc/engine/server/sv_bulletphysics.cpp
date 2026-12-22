@@ -144,9 +144,6 @@ void CBulletPhysics::RemoveBody( Uint32 entindex )
 //=============================================
 void CBulletPhysics::ClearWorld( void )
 {
-    if (m_bodyIds.empty())
-		return;
-
 	for (Uint32 i = 0; i < MAX_SERVER_ENTITIES; i++)
 	{
 		RemoveBody(i);

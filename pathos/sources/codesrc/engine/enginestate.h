@@ -16,7 +16,7 @@ All Rights Reserved.
 // Default is MAX_MAP_LEAFS/8
 static constexpr Uint32 DEFAULT_VISBUFFER_SIZE = 16384;
 // Default game directory
-static const Char DEFAULT_GAMEDIR[] = "whiteout";
+static const Char DEFAULT_GAMEDIR[] = "pathos";
 
 enum dev_mode_t
 {
