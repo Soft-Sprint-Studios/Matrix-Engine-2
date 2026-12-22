@@ -127,12 +127,14 @@ jobs:
             cp pathos/sources/codesrc/utils/vbmcompiler/Debug/vbmcompiler linux_dist/utils/
           fi
           cp -P pathos/sources/codesrc/libs/SDL3-3.4.14/lib/linux/libSDL3.so* linux_dist/utils/
-          if [ -d "pathos/sources/codesrc/libs/oidn/lib/linux" ]; then
-            cp -P pathos/sources/codesrc/libs/oidn/lib/linux/*.so* linux_dist/utils/
-          fi
+          find pathos/sources/codesrc/libs/oidn -name "*.so*" -exec cp -P {} linux_dist/utils/ \;
+          find /usr/lib/llvm-* /usr/lib/x86_64-linux-gnu -name "libomp.so*" -exec cp -P {} linux_dist/utils/ \; 2>/dev/null || true
 
           patchelf --set-rpath '$ORIGIN' linux_dist/utils/compiler
           patchelf --set-rpath '$ORIGIN' linux_dist/utils/vbmcompiler
+          for f in linux_dist/utils/libOpenImageDenoise*.so*; do
+            [ -f "$f" ] && [ ! -L "$f" ] && patchelf --set-rpath '$ORIGIN' "$f"
+          done
           chmod +x linux_dist/matrix-engine linux_dist/crashpad_handler linux_dist/pathos/dlls/*.so linux_dist/utils/mdlimporter linux_dist/utils/vbmcompiler linux_dist/utils/compiler
 
       - name: Upload Build Artifacts
