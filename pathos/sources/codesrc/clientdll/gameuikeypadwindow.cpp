@@ -348,9 +348,8 @@ bool CGameUIKeypadWindow::initData( const Char* pstrPasscode, const Char* pstrIn
 		// Verify that it's a valid digit
 		if(Common::IsNumber(pstrPasscode))
 		{
-			m_pInfoLabelPasscode->setVisible(true);
-			m_pTextPasscode->setText(pstrPasscode);
-			m_pTextPasscode->setVisible(true);
+			m_pInfoLabelPasscode->setVisible(false);
+			m_pTextPasscode->setVisible(false);
 		}
 	}
 
