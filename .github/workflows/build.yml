@@ -35,14 +35,30 @@ jobs:
         run: |
           cmake --build pathos/sources/codesrc/build_windows_x64 --config Release --parallel
 
+      - name: Stage Windows Bundle
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path win_dist/pathos/dlls, win_dist/utils | Out-Null
+          Copy-Item matrix-engine.exe win_dist/
+          Copy-Item pathos/dlls/client_x64.dll win_dist/pathos/dlls/
+          Copy-Item pathos/dlls/game_x64.dll win_dist/pathos/dlls/
+
+          Get-ChildItem -Path pathos/sources/codesrc/build_windows_x64 -Recurse -Include "mdlimporter.exe","compiler.exe","*.spv" | Copy-Item -Destination win_dist/utils/ -Force
+          if (Test-Path "pathos/sources/codesrc/utils/vbmcompiler/Debug/vbmcompiler.exe") {
+            Copy-Item "pathos/sources/codesrc/utils/vbmcompiler/Debug/vbmcompiler.exe" win_dist/utils/ -Force
+          }
+          if (Test-Path "pathos/sources/codesrc/libs/SDL3-3.4.14/lib/x64/SDL3.dll") {
+            Copy-Item "pathos/sources/codesrc/libs/SDL3-3.4.14/lib/x64/SDL3.dll" win_dist/utils/ -Force
+          }
+          if (Test-Path "pathos/sources/codesrc/libs/oidn/bin") {
+            Copy-Item "pathos/sources/codesrc/libs/oidn/bin/*" win_dist/utils/ -Force
+          }
+
       - name: Upload Build Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: matrix-engine-windows-x64-Release
-          path: |
-            matrix-engine.exe
-            pathos/dlls/client_x64.dll
-            pathos/dlls/game_x64.dll
+          path: win_dist/
 
   build-linux:
     name: Build - Linux x64 (Release)
@@ -62,6 +78,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y \
             clang \
+            patchelf \
             libomp-dev \
             libgl1-mesa-dev \
             libx11-dev \
@@ -96,7 +113,7 @@ jobs:
 
       - name: Stage Linux Bundle
         run: |
-          mkdir -p linux_dist/pathos/dlls
+          mkdir -p linux_dist/pathos/dlls linux_dist/utils
           cp matrix-engine linux_dist/
           cp pathos/dlls/client_x64.so linux_dist/pathos/dlls/
           cp pathos/dlls/game_x64.so linux_dist/pathos/dlls/
@@ -104,7 +121,19 @@ jobs:
           cp -P pathos/sources/codesrc/libs/sentry/libs/linux/libsentry.so* linux_dist/
           cp pathos/sources/codesrc/libs/sentry/libs/linux/crashpad_handler linux_dist/
           find pathos/sources/codesrc/libs -iname "libdiscord-rpc.so*" -exec cp -P {} linux_dist/ \;
-          chmod +x linux_dist/matrix-engine linux_dist/crashpad_handler linux_dist/pathos/dlls/*.so
+
+          find pathos/sources/codesrc/build_linux_x64 -type f \( -name "mdlimporter" -o -name "compiler" -o -name "*.spv" \) -exec cp {} linux_dist/utils/ \;
+          if [ -f "pathos/sources/codesrc/utils/vbmcompiler/Debug/vbmcompiler" ]; then
+            cp pathos/sources/codesrc/utils/vbmcompiler/Debug/vbmcompiler linux_dist/utils/
+          fi
+          cp -P pathos/sources/codesrc/libs/SDL3-3.4.14/lib/linux/libSDL3.so* linux_dist/utils/
+          if [ -d "pathos/sources/codesrc/libs/oidn/lib/linux" ]; then
+            cp -P pathos/sources/codesrc/libs/oidn/lib/linux/*.so* linux_dist/utils/
+          fi
+
+          patchelf --set-rpath '$ORIGIN' linux_dist/utils/compiler
+          patchelf --set-rpath '$ORIGIN' linux_dist/utils/vbmcompiler
+          chmod +x linux_dist/matrix-engine linux_dist/crashpad_handler linux_dist/pathos/dlls/*.so linux_dist/utils/mdlimporter linux_dist/utils/vbmcompiler linux_dist/utils/compiler
 
       - name: Upload Build Artifacts
         uses: actions/upload-artifact@v4
