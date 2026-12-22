@@ -18,6 +18,120 @@ All Rights Reserved.
 // Declaration of object
 CFileCache gFileCache;
 
+struct fl_case_match_t
+{
+	const Char* target;
+	CString matched;
+	bool found;
+};
+
+//=============================================
+// @brief Matches a directory entry name case-insensitively
+//
+//=============================================
+static SDL_EnumerationResult SDLCALL FL_MatchCaseCallback( void* userdata, const Char* dirname, const Char* fname )
+{
+	fl_case_match_t* pdata = static_cast<fl_case_match_t*>(userdata);
+	if(!qstrcicmp(fname, pdata->target))
+	{
+		pdata->matched = fname;
+		pdata->found = true;
+		return SDL_ENUM_SUCCESS;
+	}
+	return SDL_ENUM_CONTINUE;
+}
+
+//=============================================
+// @brief Resolves a file path case-insensitively and normalizes slashes
+//
+//=============================================
+static bool FL_ResolvePath( const Char* pstrpath, CString& outResolved )
+{
+	if(!pstrpath || !qstrlen(pstrpath))
+		return false;
+
+	CString normalized;
+	for(const Char* p = pstrpath; *p; p++)
+		normalized << ((*p == '\\' || *p == '/') ? PATH_SLASH_CHAR : *p);
+
+	SDL_PathInfo info;
+	if(SDL_GetPathInfo(normalized.c_str(), &info))
+	{
+		outResolved = normalized;
+		return true;
+	}
+
+	const Char* pstr = normalized.c_str();
+	CString current;
+	bool hasPrefixSlash = false;
+
+	if(*pstr == PATH_SLASH_CHAR)
+	{
+		current << PATH_SLASH_CHAR;
+		hasPrefixSlash = true;
+		while(*pstr == PATH_SLASH_CHAR)
+			pstr++;
+	}
+	else if(pstr[0] && pstr[1] == ':')
+	{
+		current << pstr[0] << pstr[1];
+		pstr += 2;
+		if(*pstr == PATH_SLASH_CHAR)
+		{
+			current << PATH_SLASH_CHAR;
+			hasPrefixSlash = true;
+			while(*pstr == PATH_SLASH_CHAR)
+				pstr++;
+		}
+	}
+
+	while(*pstr)
+	{
+		const Char* pbegin = pstr;
+		while(*pstr && *pstr != PATH_SLASH_CHAR)
+			pstr++;
+
+		CString segment(pbegin, static_cast<Uint32>(pstr - pbegin));
+		while(*pstr == PATH_SLASH_CHAR)
+			pstr++;
+
+		if(segment.empty())
+			continue;
+
+		CString nextPath;
+		if(!current.empty())
+		{
+			nextPath << current;
+			if(!hasPrefixSlash)
+				nextPath << PATH_SLASH_CHAR;
+		}
+		nextPath << segment;
+		hasPrefixSlash = false;
+
+		if(!qstrcmp(segment.c_str(), ".") || !qstrcmp(segment.c_str(), "..") || SDL_GetPathInfo(nextPath.c_str(), &info))
+		{
+			current = nextPath;
+			continue;
+		}
+
+		const Char* pdir = current.empty() ? "." : current.c_str();
+		fl_case_match_t match;
+		match.target = segment.c_str();
+		match.found = false;
+
+		SDL_EnumerateDirectory(pdir, FL_MatchCaseCallback, &match);
+		if(!match.found)
+			return false;
+
+		if(!current.empty() && current.c_str()[current.length() - 1] != PATH_SLASH_CHAR)
+			current << PATH_SLASH_CHAR;
+		current << match.matched;
+	}
+
+	outResolved = current;
+	return !outResolved.empty();
+}
+
 //=============================================
 // @brief Constructor
 //
@@ -58,6 +172,12 @@ const byte* CFileCache::LoadFile( const Char* pstrpath, Uint32* psize )
 	else
 	{
 		SDL_IOStream* pf = SDL_IOFromFile(pstrpath, "rb");
+		if(!pf)
+		{
+			CString resolved;
+			if(FL_ResolvePath(pstrpath, resolved))
+				pf = SDL_IOFromFile(resolved.c_str(), "rb");
+		}
 		if(!pf)
 		{
 			SDL_ClearError();
@@ -457,6 +577,12 @@ bool FL_FileExists( const Char* pstrpath )
 	filepath << ens.gamedir << PATH_SLASH_CHAR << pstrpath;
 
 	SDL_IOStream* pf = SDL_IOFromFile(filepath.c_str(), "rb");
+	if(!pf)
+	{
+		CString resolved;
+		if(FL_ResolvePath(filepath.c_str(), resolved))
+			pf = SDL_IOFromFile(resolved.c_str(), "rb");
+	}
 	if(!pf && qstrcmp(ens.gamedir, COMMON_GAMEDIR))
 	{
 		// Try loading from the base dir if it's a mod
@@ -464,6 +590,12 @@ bool FL_FileExists( const Char* pstrpath )
 		filepath << COMMON_GAMEDIR << PATH_SLASH_CHAR << pstrpath;
 
 		pf = SDL_IOFromFile(filepath.c_str(), "rb");
+		if(!pf)
+		{
+			CString resolved;
+			if(FL_ResolvePath(filepath.c_str(), resolved))
+				pf = SDL_IOFromFile(resolved.c_str(), "rb");
+		}
 	}
 
 	if(!pf)
@@ -706,6 +838,12 @@ bool FL_GetFileDate( const Char* pstrFile, file_dateinfo_t& dateinfo )
 
 	SDL_PathInfo info;
 	bool success = SDL_GetPathInfo(filepath.c_str(), &info);
+	if(!success)
+	{
+		CString resolved;
+		if(FL_ResolvePath(filepath.c_str(), resolved))
+			success = SDL_GetPathInfo(resolved.c_str(), &info);
+	}
 	if(!success && qstrcmp(ens.gamedir, COMMON_GAMEDIR))
 	{
 		// Try loading from the base dir if it's a mod
@@ -713,6 +851,12 @@ bool FL_GetFileDate( const Char* pstrFile, file_dateinfo_t& dateinfo )
 		filepath << COMMON_GAMEDIR << PATH_SLASH_CHAR << pstrFile;
 
 		success = SDL_GetPathInfo(filepath.c_str(), &info);
+		if(!success)
+		{
+			CString resolved;
+			if(FL_ResolvePath(filepath.c_str(), resolved))
+				success = SDL_GetPathInfo(resolved.c_str(), &info);
+		}
 	}
 
 	if(!success)
