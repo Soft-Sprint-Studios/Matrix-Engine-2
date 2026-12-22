@@ -287,7 +287,7 @@ bool SV_Init( void )
 	SV_Physics_Init();
 
 	// Initialize Bullet
-	gBulletPhysics.Init();
+	//gBulletPhysics.Init();
 
 	// Call game dll to initialize after creating cvars
 	if(!svs.dllfuncs.pfnGameDLLInit())
@@ -977,7 +977,7 @@ bool SV_SpawnGame( const Char* pstrLevelName, const Char* pstrSaveFile, const Ch
 	Sys_SetPaused(false, false);
 
 	// Make Bullet world
-	gBulletPhysics.SetupStaticWorld();
+	//gBulletPhysics.SetupStaticWorld();
 
 	// Call PostSpawnGame function on game dll
 	svs.dllfuncs.pfnPostSpawnGame();
@@ -1220,7 +1220,7 @@ void SV_ClearGame(  bool clearloadingscreen, bool clearconnections )
 	svs.netinfo.pnet = nullptr;
 
 	// Clear Bullet world
-	gBulletPhysics.ClearWorld();
+	//gBulletPhysics.ClearWorld();
 
 	// Clear at very end
 	svs.serverstate = SV_INACTIVE;
@@ -1613,7 +1613,7 @@ void SV_Frame( void )
 		SV_Physics();
 
 		// Simulate Bullet physics
-		gBulletPhysics.Frame(ens.frametime);
+		//gBulletPhysics.Frame(ens.frametime);
 
 		// Increment time after doing physics
 		svs.time += ens.frametime;

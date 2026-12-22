@@ -1187,7 +1187,7 @@ void SV_PlayerTrace( const Vector& start, const Vector& end, Int32 traceflags, h
 	edict_t* pworld = gEdicts.GetEdict(WORLDSPAWN_ENTITY_INDEX);
 	TR_PlayerTraceSingleEntity(pworld->state, pworld->pvbmhulldata, start, end, hulltype, traceflags, hullmins, hullmaxs, trace);
 
-	gBulletPhysics.ConvexSweepTest(start, end, svs.player_mins[hulltype], svs.player_maxs[hulltype], ignore_ent, trace);
+	//gBulletPhysics.ConvexSweepTest(start, end, svs.player_mins[hulltype], svs.player_maxs[hulltype], ignore_ent, trace);
 
 	// Trace against entities if applicable
 	if(!(traceflags & FL_TRACE_WORLD_ONLY))
@@ -1305,7 +1305,7 @@ void SV_TraceLine( const Vector& start, const Vector& end, Int32 traceflags, hul
 	else
 		SV_Move(trace, start, HULL_MINS[hulltype], HULL_MAXS[hulltype], end, traceflags, pignoreent, hulltype);
 
-	gBulletPhysics.ConvexSweepTest(start, end, (hulltype == HULL_POINT ? ZERO_VECTOR : HULL_MINS[hulltype]), (hulltype == HULL_POINT ? ZERO_VECTOR : HULL_MAXS[hulltype]), ignore_ent, trace);
+	//gBulletPhysics.ConvexSweepTest(start, end, (hulltype == HULL_POINT ? ZERO_VECTOR : HULL_MINS[hulltype]), (hulltype == HULL_POINT ? ZERO_VECTOR : HULL_MAXS[hulltype]), ignore_ent, trace);
 }
 
 //=============================================
