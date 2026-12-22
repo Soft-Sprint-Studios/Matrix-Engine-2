@@ -239,10 +239,10 @@ void CBulletPhysics::SetupStaticWorld( void )
 		if (pedict->free || pedict->state.modelindex <= 0)
 			continue;
 
-		if (pedict->state.movetype == MOVETYPE_PHYSICS || pedict->state.movetype == MOVETYPE_PUSH)
+		if (pedict->state.movetype == MOVETYPE_PHYSICS)
 			continue;
 
-		if (pedict->state.solid == SOLID_TRIGGER || (pedict->state.flags & (FL_CLIENT | FL_NPC | FL_DEAD | FL_PMOVE_IGNORE | FL_PARTICLE_BLOCKER)))
+		if (pedict->state.solid == SOLID_TRIGGER || (pedict->state.flags & FL_CLIENT))
 			continue;
 
 		cache_model_t* pmodel = gModelCache.GetModelByIndex(pedict->state.modelindex);
@@ -298,8 +298,8 @@ void CBulletPhysics::SetupStaticWorld( void )
 	}
 
 	btBvhTriangleMeshShape* worldShape = new btBvhTriangleMeshShape(m_pWorldMesh, true);
-        worldShape->setMargin(0.001f);
-	
+	worldShape->setMargin(0.02f);
+
 	btTransform startTransform;
 	startTransform.setIdentity();
 
@@ -310,7 +310,6 @@ void CBulletPhysics::SetupStaticWorld( void )
 	rbInfo.m_restitution = 0.1f;
 
 	m_pStaticWorldBody = new btRigidBody(rbInfo);
-        m_pStaticWorldBody->setUserPointer(gEdicts.GetEdict(WORLDSPAWN_ENTITY_INDEX));
 	m_pDynamicsWorld->addRigidBody(m_pStaticWorldBody);
 }
 
@@ -417,14 +416,14 @@ bool CBulletPhysics::ConvexSweepTest(const Vector& start, const Vector& end, con
 	if (!m_pDynamicsWorld)
 		return false;
 
-        Vector delta = end - start;
-	if (delta.Length() < 0.001f)
+	Vector delta = end - start;
+	if (delta.IsZero())
 		return false;
 
 	btVector3 halfExtents((maxs.x - mins.x) * 0.5f, (maxs.y - mins.y) * 0.5f, (maxs.z - mins.z) * 0.5f);
 	btVector3 localCenter((mins.x + maxs.x) * 0.5f, (mins.y + maxs.y) * 0.5f, (mins.z + maxs.z) * 0.5f);
 
-        if (halfExtents.x() <= 0.001f || halfExtents.y() <= 0.001f || halfExtents.z() <= 0.001f)
+	if (halfExtents.x() <= 0.0f && halfExtents.y() <= 0.0f && halfExtents.z() <= 0.0f)
 	{
 		struct RayCallback : public btCollisionWorld::ClosestRayResultCallback
 		{
@@ -438,7 +437,7 @@ bool CBulletPhysics::ConvexSweepTest(const Vector& start, const Vector& end, con
 				if (colObj && colObj->getUserPointer())
 				{
 					edict_t* pedict = (edict_t*)colObj->getUserPointer();
-					if (pedict->entindex == ignoreEnt || pedict->free || pedict->state.solid == SOLID_TRIGGER || (pedict->state.flags & FL_PMOVE_IGNORE))
+					if (pedict->entindex == ignoreEnt || pedict->free)
 						return false;
 				}
 				return btCollisionWorld::ClosestRayResultCallback::needsCollision(proxy0);
@@ -456,8 +455,6 @@ bool CBulletPhysics::ConvexSweepTest(const Vector& start, const Vector& end, con
 			trace.plane.normal = Vector(rayCallback.m_hitNormalWorld.x(), rayCallback.m_hitNormalWorld.y(), rayCallback.m_hitNormalWorld.z());
 			trace.plane.dist = Math::DotProduct(trace.plane.normal, Vector(rayCallback.m_hitPointWorld.x(), rayCallback.m_hitPointWorld.y(), rayCallback.m_hitPointWorld.z()));
 			trace.endpos = start + delta * trace.fraction;
-			trace.flags &= ~(FL_TR_ALLSOLID | FL_TR_STARTSOLID);
-			trace.flags |= FL_TR_INOPEN;
 
 			if (rayCallback.m_collisionObject && rayCallback.m_collisionObject->getUserPointer())
 			{
@@ -474,7 +471,6 @@ bool CBulletPhysics::ConvexSweepTest(const Vector& start, const Vector& end, con
 	}
 
 	btBoxShape boxShape(halfExtents);
-        boxShape.setMargin(0.001f);
 
 	btTransform startTrans, endTrans;
 	startTrans.setIdentity();
@@ -495,7 +491,7 @@ bool CBulletPhysics::ConvexSweepTest(const Vector& start, const Vector& end, con
 			if (colObj && colObj->getUserPointer())
 			{
 				edict_t* pedict = (edict_t*)colObj->getUserPointer();
-				if (pedict->entindex == ignoreEnt || pedict->free || pedict->state.solid == SOLID_TRIGGER || (pedict->state.flags & FL_PMOVE_IGNORE))
+				if (pedict->entindex == ignoreEnt || pedict->free)
 					return false;
 			}
 			return btCollisionWorld::ClosestConvexResultCallback::needsCollision(proxy0);
@@ -514,23 +510,12 @@ bool CBulletPhysics::ConvexSweepTest(const Vector& start, const Vector& end, con
 		Vector dir = end - start;
 		trace.endpos = start + dir * trace.fraction;
 
-                if (callback.m_closestHitFraction <= 0.0f)
-		{
-			trace.flags |= FL_TR_STARTSOLID;
-			trace.flags &= ~FL_TR_INOPEN;
-		}
-		else
-		{
-			trace.flags &= ~(FL_TR_ALLSOLID | FL_TR_STARTSOLID);
-			trace.flags |= FL_TR_INOPEN;
-		}
-
 		if (callback.m_hitCollisionObject && callback.m_hitCollisionObject->getUserPointer())
 		{
 			edict_t* pedict = (edict_t*)callback.m_hitCollisionObject->getUserPointer();
 			trace.hitentity = pedict->entindex;
 		}
-                else
+		else
 		{
 			trace.hitentity = WORLDSPAWN_ENTITY_INDEX;
 		}
