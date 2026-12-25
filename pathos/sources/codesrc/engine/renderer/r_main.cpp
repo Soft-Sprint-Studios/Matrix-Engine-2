@@ -1975,7 +1975,6 @@ bool R_DrawLoadingBackground( void )
 	// Watch out for errors
 	if(!rns.ploadbackground)
 	{
-		Con_Printf("%s - No background texture set.\n", __FUNCTION__);
 		return true;
 	}
 

@@ -167,6 +167,10 @@ bool CMenuParticles::Draw( void )
 	if(!m_isActive)
 		return true;
 
+    en_texture_t* pDummyTexture = CTextureManager::GetInstance()->GetDummyTexture();
+	if(!m_pBgAlphaTexture || m_pBgAlphaTexture == pDummyTexture || !m_pParticleTexture || m_pParticleTexture == pDummyTexture)
+		return true;
+
 	if(!m_pShader->EnableShader())
 	{
 		Sys_ErrorPopup("Shader error: %s.", m_pShader->GetError());
@@ -372,6 +376,10 @@ void CMenuParticles::Think( void )
 void CMenuParticles::StartParticles( void )
 {
 	if(m_isActive)
+		return;
+
+    en_texture_t* pDummyTexture = CTextureManager::GetInstance()->GetDummyTexture();
+	if(!m_pBgAlphaTexture || m_pBgAlphaTexture == pDummyTexture || !m_pParticleTexture || m_pParticleTexture == pDummyTexture)
 		return;
 
 	m_isActive = true;
