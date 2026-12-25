@@ -525,10 +525,16 @@ void VID_BeginLoading( bool drawUI )
 	if(!CL_IsGameActive() || gMenu.IsActive())
 	{
 		en_texture_t* ptexture = gMenu.GetLoadingTexture();
-		rns.ploadbackground = ptexture->palloc;
-
-		// This is not a rectangle texture
-		rns.isbgrectangletexture = (ptexture->flags & TX_FL_RECTANGLE) ? true : false;
+		if(ptexture && ptexture != CTextureManager::GetInstance()->GetDummyTexture())
+		{
+			rns.ploadbackground = ptexture->palloc;
+			rns.isbgrectangletexture = (ptexture->flags & TX_FL_RECTANGLE) ? true : false;
+		}
+		else
+		{
+			rns.ploadbackground = nullptr;
+			rns.isbgrectangletexture = false;
+		}
 	}
 	else
 	{

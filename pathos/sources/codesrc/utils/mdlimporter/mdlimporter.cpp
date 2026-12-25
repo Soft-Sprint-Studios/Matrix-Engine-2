@@ -37,7 +37,11 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
+#include <cctype>
 #include <set>
+#ifndef _WIN32
+#include <sys/wait.h>
+#endif
 
 namespace fs = std::filesystem;
 
@@ -80,6 +84,17 @@ struct AnimationSequenceInfo
 // @brief
 //
 //=============================================
+bool HasExtensionCI(const fs::path& p, const std::string& ext)
+{
+    std::string e = p.extension().string();
+    std::transform(e.begin(), e.end(), e.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return e == ext;
+}
+
+//=============================================
+// @brief
+//
+//=============================================
 void LoadConfig()
 {
     std::ifstream file("config.txt");
@@ -96,6 +111,10 @@ void LoadConfig()
     std::string line;
     while (std::getline(file, line))
     {
+        if (!line.empty() && line.back() == '\r')
+        {
+            line.pop_back();
+        }
         size_t sep = line.find('=');
         if (sep == std::string::npos)
         {
@@ -103,6 +122,12 @@ void LoadConfig()
         }
         std::string key = line.substr(0, sep);
         std::string val = line.substr(sep + 1);
+#ifndef _WIN32
+        if (key == "nvcompress" || key == "target" || key == "game")
+        {
+            std::replace(val.begin(), val.end(), '\\', '/');
+        }
+#endif
         if (key == "nvcompress")
         {
             g_Config.nvcompress = val;
@@ -506,11 +531,19 @@ void ConvertBMPToDDS(const std::string& inputBmp, const std::string& outputDds, 
 {
     fs::path inPath = fs::path(inputBmp).make_preferred();
     fs::path outPath = fs::path(outputDds).make_preferred();
-    std::string command = "\"" + g_Config.nvcompress + "\" " + format + " \"" + inPath.string() + "\" \"" + outPath.string() + "\"";
 #ifdef _WIN32
+    std::string command = "\"" + g_Config.nvcompress + "\" " + format + " \"" + inPath.string() + "\" \"" + outPath.string() + "\"";
     command = "\"" + command + "\"";
+#else
+    std::string command = "\"" + g_Config.nvcompress + "\" -nocuda " + format + " \"" + inPath.string() + "\" \"" + outPath.string() + "\"";
 #endif
     int ret = std::system(command.c_str());
+#ifndef _WIN32
+    if (ret != -1 && WIFEXITED(ret))
+    {
+        ret = WEXITSTATUS(ret);
+    }
+#endif
     if (ret != 0)
     {
         std::cerr << "Warning: nvcompress returned code " << ret << " for " << inputBmp << "\n";
@@ -530,7 +563,12 @@ void RunCompiler(const std::string& modelName)
 #else
     fs::path binPath = fs::path(g_Config.target) / "vbmcompiler";
     if (!fs::exists(binPath))
-        binPath = "vbmcompiler";
+    {
+        if (fs::exists("./vbmcompiler"))
+            binPath = "./vbmcompiler";
+        else
+            binPath = "vbmcompiler";
+    }
 #endif
 
     fs::path qcPath = fs::path(g_Config.target) / modelName / (modelName + ".qc");
@@ -541,6 +579,12 @@ void RunCompiler(const std::string& modelName)
     cmd = "\"" + cmd + "\"";
 #endif
     int ret = std::system(cmd.c_str());
+#ifndef _WIN32
+    if (ret != -1 && WIFEXITED(ret))
+    {
+        ret = WEXITSTATUS(ret);
+    }
+#endif
     if (ret != 0)
     {
         std::cerr << "Warning: vbmcompiler returned code " << ret << "\n";
@@ -1350,7 +1394,7 @@ void ProcessFile(const fs::path& glbPath, ExportMode mode)
 
         for (const auto& entry : fs::directory_iterator(targetPath))
         {
-            if (entry.path().extension() == ".dds" || entry.path().extension() == ".pmf")
+            if (HasExtensionCI(entry.path(), ".dds") || HasExtensionCI(entry.path(), ".pmf"))
             {
                 fs::copy_file(entry.path(), gameTexturesRoot / entry.path().filename(), fs::copy_options::overwrite_existing);
             }
@@ -1365,7 +1409,7 @@ void ProcessFile(const fs::path& glbPath, ExportMode mode)
 
         for (const auto& entry : fs::directory_iterator(targetPath))
         {
-            if (entry.path().extension() == ".dds" || entry.path().extension() == ".pmf")
+            if (HasExtensionCI(entry.path(), ".dds") || HasExtensionCI(entry.path(), ".pmf"))
             {
                 fs::copy_file(entry.path(), gameWorldTexturesRoot / entry.path().filename(), fs::copy_options::overwrite_existing);
             }
@@ -1434,7 +1478,7 @@ int main(int argc, char* argv[])
 
         for (const auto& entry : fs::directory_iterator(searchDir))
         {
-            if (entry.path().extension() == ".glb")
+            if (HasExtensionCI(entry.path(), ".glb"))
             {
                 ProcessFile(entry.path(), mode);
             }
@@ -1444,7 +1488,7 @@ int main(int argc, char* argv[])
     {
         ExportMode mode = (arg1 == "-texture") ? ExportMode::Texture : ExportMode::Model;
         fs::path p = argv[2];
-        if (fs::exists(p) && p.extension() == ".glb")
+        if (fs::exists(p) && HasExtensionCI(p, ".glb"))
         {
             ProcessFile(p, mode);
         }

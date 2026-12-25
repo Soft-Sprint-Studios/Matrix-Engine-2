@@ -430,121 +430,189 @@ bool CMenu::DrawMenuBackground( CBasicDraw* pDraw )
 	glDisable(GL_CULL_FACE);
 	glCullFace(GL_FRONT);
 
+	en_texture_t* pDummyTexture = CTextureManager::GetInstance()->GetDummyTexture();
+
 	// Draw the background
 	if(m_flBlendBeginTime && m_pBlendFromTexture && m_pBlendToTexture)
 	{
-		// Adjust for rectangle textures if needed
-		Float tc1ymod, tc1scalex, tc1scaley;
-		if(m_pBlendFromTexture->flags & TX_FL_RECTANGLE)
-		{
-			tc1ymod = 1.0;
-			tc1scalex = m_pBlendFromTexture->width;
-			tc1scaley = m_pBlendFromTexture->height;
-
-			R_BindRectangleTexture(GL_TEXTURE0, m_pBlendFromTexture->palloc->gl_index);
-			if(!pDraw->EnableRectangleTexture())
-				return false;
-		}
-		else
-		{
-			tc1ymod = 0.0;
-			tc1scalex = 1.0;
-			tc1scaley = 1.0;
-
-			R_Bind2DTexture(GL_TEXTURE0, m_pBlendFromTexture->palloc->gl_index);
-		}
-
 		glEnable(GL_BLEND);
 		glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
 		// Draw the blend-from texture
 		Float alpha = 1.0 - ((ens.time - m_flBlendBeginTime) / MENU_BLEND_TIME);
 		alpha = CLAMP(alpha, 0.0, 1.0);
-		
-		pDraw->Color4f(GL_ONE, GL_ONE, GL_ONE, alpha);
 
-		R_ValidateShader(pDraw);
-
-		pDraw->Begin(CBasicDraw::DRAW_TRIANGLES);
-		pDraw->TexCoord2f(0.0, tc1ymod*tc1scaley);
-		pDraw->Vertex3f(0.0, 0.0, -1.0);
-
-		pDraw->TexCoord2f(1.0*tc1scalex, tc1ymod*tc1scaley);
-		pDraw->Vertex3f(1.0, 0.0, -1.0);
-
-		pDraw->TexCoord2f(0.0, (1.0-tc1ymod)*tc1scaley);
-		pDraw->Vertex3f(0.0, 1.0, -1.0);
-
-		pDraw->TexCoord2f(1.0*tc1scalex, tc1ymod*tc1scaley);
-		pDraw->Vertex3f(1.0, 0.0, -1.0);
-
-		pDraw->TexCoord2f(0.0, (1.0-tc1ymod)*tc1scaley);
-		pDraw->Vertex3f(0.0, 1.0, -1.0);
-
-		pDraw->TexCoord2f(1.0*tc1scalex, (1.0-tc1ymod)*tc1scaley);
-		pDraw->Vertex3f(1.0, 1.0, -1.0);
-		pDraw->End();
-
-		if(m_pBlendFromTexture->flags & TX_FL_RECTANGLE)
+		if(m_pBlendFromTexture == pDummyTexture)
 		{
-			if(!pDraw->DisableRectangleTexture())
+			if(!pDraw->DisableTexture())
 				return false;
-		}
 
-		// Bind the blend-to texture
-		Float tc2ymod, tc2scalex, tc2scaley;
-		if(m_pBlendToTexture->flags & TX_FL_RECTANGLE)
-		{
-			tc2ymod = 1.0;
-			tc2scalex = m_pBlendToTexture->width;
-			tc2scaley = m_pBlendToTexture->height;
+			pDraw->Color4f(GL_ZERO, GL_ZERO, GL_ZERO, alpha);
 
-			R_BindRectangleTexture(GL_TEXTURE0, m_pBlendToTexture->palloc->gl_index);
-			if(!pDraw->EnableRectangleTexture())
-				return false;
+			R_ValidateShader(pDraw);
+
+			pDraw->Begin(CBasicDraw::DRAW_TRIANGLES);
+			pDraw->Vertex3f(0.0, 0.0, -1.0);
+			pDraw->Vertex3f(1.0, 0.0, -1.0);
+			pDraw->Vertex3f(0.0, 1.0, -1.0);
+			pDraw->Vertex3f(1.0, 0.0, -1.0);
+			pDraw->Vertex3f(0.0, 1.0, -1.0);
+			pDraw->Vertex3f(1.0, 1.0, -1.0);
+			pDraw->End();
 		}
 		else
 		{
-			tc2ymod = 0.0;
-			tc2scalex = 1.0;
-			tc2scaley = 1.0;
-			
-			R_Bind2DTexture(GL_TEXTURE0, m_pBlendToTexture->palloc->gl_index);
+			if(!pDraw->EnableTexture())
+				return false;
+
+			// Adjust for rectangle textures if needed
+			Float tc1ymod, tc1scalex, tc1scaley;
+			if(m_pBlendFromTexture->flags & TX_FL_RECTANGLE)
+			{
+				tc1ymod = 1.0;
+				tc1scalex = m_pBlendFromTexture->width;
+				tc1scaley = m_pBlendFromTexture->height;
+
+				R_BindRectangleTexture(GL_TEXTURE0, m_pBlendFromTexture->palloc->gl_index);
+				if(!pDraw->EnableRectangleTexture())
+					return false;
+			}
+			else
+			{
+				tc1ymod = 0.0;
+				tc1scalex = 1.0;
+				tc1scaley = 1.0;
+
+				R_Bind2DTexture(GL_TEXTURE0, m_pBlendFromTexture->palloc->gl_index);
+			}
+
+			pDraw->Color4f(GL_ONE, GL_ONE, GL_ONE, alpha);
+
+			R_ValidateShader(pDraw);
+
+			pDraw->Begin(CBasicDraw::DRAW_TRIANGLES);
+			pDraw->TexCoord2f(0.0, tc1ymod*tc1scaley);
+			pDraw->Vertex3f(0.0, 0.0, -1.0);
+
+			pDraw->TexCoord2f(1.0*tc1scalex, tc1ymod*tc1scaley);
+			pDraw->Vertex3f(1.0, 0.0, -1.0);
+
+			pDraw->TexCoord2f(0.0, (1.0-tc1ymod)*tc1scaley);
+			pDraw->Vertex3f(0.0, 1.0, -1.0);
+
+			pDraw->TexCoord2f(1.0*tc1scalex, tc1ymod*tc1scaley);
+			pDraw->Vertex3f(1.0, 0.0, -1.0);
+
+			pDraw->TexCoord2f(0.0, (1.0-tc1ymod)*tc1scaley);
+			pDraw->Vertex3f(0.0, 1.0, -1.0);
+
+			pDraw->TexCoord2f(1.0*tc1scalex, (1.0-tc1ymod)*tc1scaley);
+			pDraw->Vertex3f(1.0, 1.0, -1.0);
+			pDraw->End();
+
+			if(m_pBlendFromTexture->flags & TX_FL_RECTANGLE)
+			{
+				if(!pDraw->DisableRectangleTexture())
+					return false;
+			}
 		}
 
-		// Do not recalculate this, insteadj ust use 1.0 - alpha
-		pDraw->Color4f(GL_ONE, GL_ONE, GL_ONE, (1.0 - alpha));
+		// Do not recalculate this, instead just use 1.0 - alpha
+		if(m_pBlendToTexture == pDummyTexture)
+		{
+			if(!pDraw->DisableTexture())
+				return false;
+
+			pDraw->Color4f(GL_ZERO, GL_ZERO, GL_ZERO, (1.0 - alpha));
+
+			R_ValidateShader(pDraw);
+
+			pDraw->Begin(CBasicDraw::DRAW_TRIANGLES);
+			pDraw->Vertex3f(0.0, 0.0, -1.0);
+			pDraw->Vertex3f(1.0, 0.0, -1.0);
+			pDraw->Vertex3f(0.0, 1.0, -1.0);
+			pDraw->Vertex3f(1.0, 0.0, -1.0);
+			pDraw->Vertex3f(0.0, 1.0, -1.0);
+			pDraw->Vertex3f(1.0, 1.0, -1.0);
+			pDraw->End();
+		}
+		else
+		{
+			if(!pDraw->EnableTexture())
+				return false;
+
+			// Bind the blend-to texture
+			Float tc2ymod, tc2scalex, tc2scaley;
+			if(m_pBlendToTexture->flags & TX_FL_RECTANGLE)
+			{
+				tc2ymod = 1.0;
+				tc2scalex = m_pBlendToTexture->width;
+				tc2scaley = m_pBlendToTexture->height;
+
+				R_BindRectangleTexture(GL_TEXTURE0, m_pBlendToTexture->palloc->gl_index);
+				if(!pDraw->EnableRectangleTexture())
+					return false;
+			}
+			else
+			{
+				tc2ymod = 0.0;
+				tc2scalex = 1.0;
+				tc2scaley = 1.0;
+
+				R_Bind2DTexture(GL_TEXTURE0, m_pBlendToTexture->palloc->gl_index);
+			}
+
+			pDraw->Color4f(GL_ONE, GL_ONE, GL_ONE, (1.0 - alpha));
+
+			R_ValidateShader(pDraw);
+
+			pDraw->Begin(CBasicDraw::DRAW_TRIANGLES);
+			pDraw->TexCoord2f(0.0, tc2ymod*tc2scaley);
+			pDraw->Vertex3f(0.0, 0.0, -1.0);
+
+			pDraw->TexCoord2f(1.0*tc2scalex, tc2ymod*tc2scaley);
+			pDraw->Vertex3f(1.0, 0.0, -1.0);
+
+			pDraw->TexCoord2f(0.0, (1.0-tc2ymod)*tc2scaley);
+			pDraw->Vertex3f(0.0, 1.0, -1.0);
+
+			pDraw->TexCoord2f(1.0*tc2scalex, tc2ymod*tc2scaley);
+			pDraw->Vertex3f(1.0, 0.0, -1.0);
+
+			pDraw->TexCoord2f(0.0, (1.0-tc2ymod)*tc2scaley);
+			pDraw->Vertex3f(0.0, 1.0, -1.0);
+
+			pDraw->TexCoord2f(1.0*tc2scalex, (1.0-tc2ymod)*tc2scaley);
+			pDraw->Vertex3f(1.0, 1.0, -1.0);
+			pDraw->End();
+
+			if(m_pBlendToTexture->flags & TX_FL_RECTANGLE)
+			{
+				R_BindRectangleTexture(GL_TEXTURE0, 0);
+				if(!pDraw->DisableRectangleTexture())
+					return false;
+			}
+		}
+
+		glDisable(GL_BLEND);
+	}
+	else if(!m_pCurrentBackgroundTexture || m_pCurrentBackgroundTexture == pDummyTexture)
+	{
+		if(!pDraw->DisableTexture())
+			return false;
+
+		pDraw->Color4f(GL_ZERO, GL_ZERO, GL_ZERO, GL_ONE);
 
 		R_ValidateShader(pDraw);
 
 		pDraw->Begin(CBasicDraw::DRAW_TRIANGLES);
-		pDraw->TexCoord2f(0.0, tc2ymod*tc2scaley);
 		pDraw->Vertex3f(0.0, 0.0, -1.0);
-
-		pDraw->TexCoord2f(1.0*tc2scalex, tc2ymod*tc2scaley);
 		pDraw->Vertex3f(1.0, 0.0, -1.0);
-
-		pDraw->TexCoord2f(0.0, (1.0-tc2ymod)*tc2scaley);
 		pDraw->Vertex3f(0.0, 1.0, -1.0);
-
-		pDraw->TexCoord2f(1.0*tc2scalex, tc2ymod*tc2scaley);
 		pDraw->Vertex3f(1.0, 0.0, -1.0);
-
-		pDraw->TexCoord2f(0.0, (1.0-tc2ymod)*tc2scaley);
 		pDraw->Vertex3f(0.0, 1.0, -1.0);
-
-		pDraw->TexCoord2f(1.0*tc2scalex, (1.0-tc2ymod)*tc2scaley);
 		pDraw->Vertex3f(1.0, 1.0, -1.0);
 		pDraw->End();
-
-		glDisable(GL_BLEND);
-
-		if(m_pBlendToTexture->flags & TX_FL_RECTANGLE)
-		{
-			R_BindRectangleTexture(GL_TEXTURE0, 0);
-			if(!pDraw->DisableRectangleTexture())
-				return false;
-		}
 	}
 	else
 	{
@@ -742,7 +810,7 @@ bool CMenu::DrawMenuFade( void )
 	pDraw->SetModelview(rns.view.modelview.GetMatrix());
 	pDraw->SetProjection(rns.view.projection.GetMatrix());
 
-	if(!pDraw->EnableTexture() || !pDraw->DisableRectangleTexture())
+	if(!pDraw->DisableRectangleTexture())
 		return false;
 
 	glEnable(GL_BLEND);
@@ -751,12 +819,25 @@ bool CMenu::DrawMenuFade( void )
 
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
-	R_Bind2DTexture(GL_TEXTURE0, m_pBgBlurredTexture->palloc->gl_index);
-
 	Float alpha = (ens.time - m_postInitBlendBeginTime)/MENU_POST_INIT_BLEND_TIME;
 	alpha = 1.0 - alpha;
 
-	pDraw->Color4f(GL_ONE, GL_ONE, GL_ONE, alpha);
+	en_texture_t* pDummyTexture = CTextureManager::GetInstance()->GetDummyTexture();
+	if(!m_pBgBlurredTexture || m_pBgBlurredTexture == pDummyTexture)
+	{
+		if(!pDraw->DisableTexture())
+			return false;
+
+		pDraw->Color4f(GL_ZERO, GL_ZERO, GL_ZERO, alpha);
+	}
+	else
+	{
+		if(!pDraw->EnableTexture())
+			return false;
+
+		R_Bind2DTexture(GL_TEXTURE0, m_pBgBlurredTexture->palloc->gl_index);
+		pDraw->Color4f(GL_ONE, GL_ONE, GL_ONE, alpha);
+	}
 
 	R_ValidateShader(pDraw);
 
